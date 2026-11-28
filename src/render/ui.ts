@@ -55,6 +55,17 @@ export function coutEnergie(scene: Phaser.Scene, x: number, y: number, n: number
   return [ic, t] as const;
 }
 
+/** Icône de la récompense principale d'un contenu. */
+export function iconeContenu(c: { kamas?: number; pierresAme?: number; pierres?: Partial<Record<string, number>>; energie?: number; fragments?: number; runes?: unknown[]; monstre?: string }): string | null {
+  for (const p of ['transcendante', 'legendaire', 'lumiere', 'feu', 'eau', 'air', 'parfaite']) if (c.pierres?.[p]) return `pierre_${p}`;
+  if (c.runes?.length) return null;
+  if (c.pierresAme) return 'pierre_ame';
+  if (c.fragments) return 'icone_fragment';
+  if (c.energie) return 'icone_energie';
+  if (c.kamas) return 'kamas_tas';
+  return null;
+}
+
 /** Charge les images d'interface et les planches des monstres demandés (une seule fois chacune). */
 export function chargerUi(scene: Phaser.Scene, ids: Iterable<string>) {
   for (const f of IMAGES_UI) if (!scene.textures.exists(f)) scene.load.image(f, `assets/ui/${f}.png`);

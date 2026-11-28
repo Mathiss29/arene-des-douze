@@ -501,6 +501,7 @@
    "nom": "Avancé",
    "coffre": {
     "pierres": {
+     "parfaite": 3,
      "transcendante": 1
     }
    },

@@ -75,6 +75,8 @@ export interface Joueur {
   cree?: number;
   derniereVisite?: number;
   retour?: number;
+  /** Missions Retour (absent 7 jours ou plus) : début (ms), compteurs au début, récompenses reçues (« 3:connexion »). */
+  missionsRetour?: { debut: number; depart: Record<string, number>; recues: string[] };
 }
 
 export const TAILLE_EQUIPE = 4;
@@ -296,5 +298,10 @@ export function lireSauvegarde(brut: unknown): Joueur | null {
     ...(Number.isFinite(j.cree) ? { cree: j.cree } : {}),
     ...(Number.isFinite(j.derniereVisite) ? { derniereVisite: j.derniereVisite } : {}),
     ...(Number.isFinite(j.retour) ? { retour: j.retour } : {}),
+    ...(j.missionsRetour && Number.isFinite(j.missionsRetour.debut) ? { missionsRetour: {
+      debut: j.missionsRetour.debut,
+      depart: Object.fromEntries(Object.entries(j.missionsRetour.depart ?? {}).filter(([, n]) => Number.isFinite(n) && n >= 0)),
+      recues: Array.isArray(j.missionsRetour.recues) ? j.missionsRetour.recues.filter((s) => typeof s === 'string') : [],
+    } } : {}),
   };
 }

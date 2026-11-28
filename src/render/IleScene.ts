@@ -9,6 +9,7 @@ import { visite } from '../sim/inventaire';
 import { aRecevoirChemin } from '../sim/chemin';
 import { Particules, type SysData } from './particules';
 import { ENERGIE, energie } from '../sim/energie';
+import { aRecevoirRetour, lancerRetour } from '../sim/retour';
 import { CHIFFRES, H, OR, POLICE, W, bouton, chargerUi, fmt, plaqueRessource, texte, texturePierreAme } from './ui';
 
 /**
@@ -90,7 +91,8 @@ export class IleScene extends Phaser.Scene {
     // la mine produit dès la première visite de l'île
     if (this.joueur.mine === undefined) this.joueur = { ...this.joueur, mine: Date.now() };
     // mission « Début de la journée »
-    this.joueur = visite(distribuer(noterMission(this.joueur, 'connexion', 1, Date.now()), Date.now()), Date.now());
+    // Missions Retour : à lancer avant de noter la visite (absence de 7 jours ou plus)
+    this.joueur = visite(distribuer(noterMission(lancerRetour(this.joueur, Date.now()), 'connexion', 1, Date.now()), Date.now()), Date.now());
     sauver(this.joueur);
 
     // morceaux vivants : un cadre par morceau dans l'atlas vif0
@@ -226,7 +228,7 @@ export class IleScene extends Phaser.Scene {
       .setBackgroundColor('rgba(8,14,11,0.7)').setPadding(8, 4, 8, 4));
   }
 
-  private majPastilleMissions() { this.pastilleMissions.setVisible(aRecevoir(this.joueur, Date.now())); }
+  private majPastilleMissions() { this.pastilleMissions.setVisible(aRecevoir(this.joueur, Date.now()) || aRecevoirRetour(this.joueur, Date.now())); }
 
   private majBourse() {
     this.bourse.ecrire(fmt(this.joueur.kamas));

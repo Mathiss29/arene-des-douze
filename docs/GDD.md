@@ -128,7 +128,9 @@ Bouftou Royal +44 % défense (Donjons) ; Dopeul Iop +33 % taux critique (Donjons
 - Effets faits maison (`src/render/effets.ts`), pas les effets officiels.
 - ⏳ Règles de l'éveil (essences, bonus de stats, sort amélioré) à vérifier sur SW puis à coder.
 
-## Chemin de l'invocateur (maquette « Chemin : » 1A…10A, 14 nov. 2026)
+## Chemin de l'invocateur (maquette « Chemin : » 1A…10A, 14 nov. 2026 ; disposition SW 5A 6A, 28 nov.)
+- Disposé comme le Summoner's Way : paliers en colonne, « Récompense d'accomplissement » en tête (jauge du palier, pierre parfaite au bout
+  de chaque palier : 1, 2 puis 3 avec la transcendante), quêtes en cartes qu'on fait glisser (tampon CLEAR), Ganymède en guide en bas.
 Comme le Summoner's Way de SW ✓ : quêtes qui apprennent le jeu pas à pas, faites une seule fois, en paliers (Novice, Confirmé, Expert…),
 onglets Progression et Défis (un défi par contenu, comme celui du Castel du Géant qui donne Shannon ✓), icône en haut à gauche de l'île ✓.
 - Récompenses à réclamer (pastille « ! »), coffre en fin de palier, bouton « Y aller » vers le bon écran, Ganymède félicite en bulle sur l'île.
@@ -158,7 +160,10 @@ onglets Progression et Défis (un défi par contenu, comme celui du Castel du G�
 - Trophées (succès faits une fois) par thème : Histoire, Cairos, Rift, Arène, Monstre, Autres, avec un score total.
   Ex. Histoire : finir une zone en Difficile → 50 000 mana ; en Enfer → 30 cristaux. Monstre : invoquer un Eau, un Feu et un Vent → 30 000 mana.
   Cairos : finir le B10 avec seulement des monstres Feu → 150 000 mana. Pour nous : plus tard, après la 0.1 (zones Difficile/Enfer d'abord).
-- Missions de retour (joueurs revenus) : 7 jours de missions à +20 points ; pas pour nous.
+- Missions Retour (maquette « Missions : » 2A, 28 nov. 2026) : après 7 jours d'absence, 7 onglets Jour 1…7 qui s'ouvrent un par jour à 6 h,
+  chacun avec un cadeau de connexion et deux missions comptées depuis le retour ; ouvertes 14 jours ⚠ (contenus et durée : les nôtres).
+  Code : `src/sim/retour.ts`. Trophées : onglet grisé « bientôt » (1B).
+- Écran disposé comme SW (4A) : onglets en haut, une ligne par mission avec sa jauge et « Recevoir » ; coffres dessinés sur la jauge de 100 points.
 - ✓ Fait (maquette « Missions : » 1A 2B 3A 4B 5A 6B 7A 8C 9A) : bouton Missions en bas de l'île avec pastille « ! », 10 missions toujours
   les mêmes (4 à +15, 6 à +20, 180 points ; donjon, rune et Kolizéum grisés « Bientôt »), remise à zéro à 6 h (heure de Paris),
   coffres qui brillent (20 : 5 000 kamas + 3 pierres d'âme · 40 : 5 000 kamas + 5 pierres d'âme · 60 : 10 000 kamas · 80 : 20 énergie +
