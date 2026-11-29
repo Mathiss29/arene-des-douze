@@ -5,7 +5,7 @@ import { LOOKS, teinter } from './looks';
 /**
  * Boutons de l'île façon SW (29 nov. 2026) : médaillons de pierre ronds à anneau doré, icône dessinée dedans, nom dessous,
  * pastille rouge s'il y a quelque chose à faire. Les icônes sont dessinées par le jeu (nettes à toute taille) ;
- * une image `public/assets/ui/icones/ile_<nom>.webp`, si on en ajoute une, prend leur place (clé `icone_ile_<nom>`).
+ * les images de Mathis (ChatGPT, `public/assets/ui/icones/ile_<nom>.webp`, clé `icone_ile_<nom>`) prennent leur place.
  */
 export type IconeIle = 'chemin' | 'reception' | 'missions' | 'monstres' | 'options' | 'repetition' | 'exploration' | 'combat';
 

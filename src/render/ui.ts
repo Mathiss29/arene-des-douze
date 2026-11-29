@@ -30,7 +30,8 @@ export const nomStat = (s: keyof Stats) => NOM_STAT[s];
 
 const IMAGES_UI = ['background_levelup_banner', 'btn_green_normal', 'btn_green_over', 'btn_green_pressed', 'block_border_double', 'headerBgStone', 'slot_dark_background_full', 'bouton_or'];
 
-export const ICONES = ['energie', 'kama', 'fragment', 'symbole_bouftous', 'cle'] as const;
+export const ICONES = ['energie', 'kama', 'fragment', 'symbole_bouftous', 'cle',
+  'ile_reception', 'ile_missions', 'ile_options', 'ile_repetition', 'ile_exploration', 'ile_combat'] as const;
 
 /** Plaque de ressource du bandeau : icône + nombre sur fond sombre. ox = 1 : ancrée par la droite. */
 export function plaqueRessource(scene: Phaser.Scene, x: number, y: number, icone: string, s: string, couleur = '#ffffff', ox = 0, profondeur = 1000) {
