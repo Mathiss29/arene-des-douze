@@ -1,12 +1,13 @@
 /**
  * Énergie des combats d'histoire (maquette « Zaap : » 5A). SW : elle revient d'elle-même, 1 toutes les 5 minutes ✓.
  * Coûts 3 / 4 / 5 (Normal / Difficile / Enfer) ✓ (lus dans SW 9.3.9, Forêt de Garen, novembre 2026).
- * Maximum : le nôtre ⚠ (SW : 500 au niveau 100, monte avec le niveau d'invocateur ; on peut dépasser le maximum).
+ * Maximum : 500, celui de SW au niveau 100 (maquette « Répétition : » 3, 29 nov. 2026 : pour payer le combat d'exploration ;
+ * dans SW il monte avec le niveau d'invocateur ; on peut dépasser le maximum).
  * Pur : le temps est passé en argument (ms).
  */
 import type { Joueur } from './joueur';
 
-export const ENERGIE = { max: 60, recharge: 5 * 60_000, cout: [3, 4, 5] as const };
+export const ENERGIE = { max: 500, recharge: 5 * 60_000, cout: [3, 4, 5] as const };
 
 /** Énergie disponible maintenant. Au-delà du maximum (récompenses), elle ne se recharge plus mais n'est pas perdue. */
 export function energie(j: Joueur, maintenant: number): number {

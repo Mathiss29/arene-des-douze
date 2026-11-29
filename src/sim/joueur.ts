@@ -2,6 +2,7 @@
  * État du joueur : monstres possédés, équipe, ressources et progression. Pur et sérialisable (sauvegarde).
  * Toutes les opérations renvoient un nouvel état ou lèvent une erreur explicite ; rien n'est modifié en place.
  */
+import type { Exploration, Repetition, ResumeRepetition } from './repetition';
 import { CHANCE_BONUS_XP, COUT_EVOLUTION, COUT_NOURRIR, NIVEAU_MAX, NOURRITURE_MAX, POINTS_NOURRITURE, XP_NIVEAU, ajouterXp, pointsRequis, xpDonnee, type Etoiles } from './progression';
 import type { Rng } from './rng';
 import { fiche } from './fiches';
@@ -77,6 +78,12 @@ export interface Joueur {
   retour?: number;
   /** Missions Retour (absent 7 jours ou plus) : début (ms), compteurs au début, récompenses reçues (« 3:connexion »). */
   missionsRetour?: { debut: number; depart: Record<string, number>; recues: string[] };
+  /** Combats à répétition (en cours ou derniers finis), leur historique et la meilleure moyenne par niveau (ms). */
+  repetition?: Repetition;
+  historiqueRepetition?: ResumeRepetition[];
+  tempsRepetition?: Record<string, number>;
+  /** Combat d'exploration en cours. */
+  exploration?: Exploration;
 }
 
 export const TAILLE_EQUIPE = 4;
@@ -303,5 +310,10 @@ export function lireSauvegarde(brut: unknown): Joueur | null {
       depart: Object.fromEntries(Object.entries(j.missionsRetour.depart ?? {}).filter(([, n]) => Number.isFinite(n) && n >= 0)),
       recues: Array.isArray(j.missionsRetour.recues) ? j.missionsRetour.recues.filter((s) => typeof s === 'string') : [],
     } } : {}),
+    // répétition, historique, exploration : gardés tels quels s'ils ont la bonne forme
+    ...(j.repetition && typeof j.repetition.cle === 'string' && Array.isArray(j.repetition.combats) && j.repetition.butin ? { repetition: j.repetition } : {}),
+    ...(Array.isArray(j.historiqueRepetition) ? { historiqueRepetition: j.historiqueRepetition.filter((h) => h && typeof h.cle === 'string').slice(0, 10) } : {}),
+    ...(j.tempsRepetition && typeof j.tempsRepetition === 'object' ? { tempsRepetition: Object.fromEntries(Object.entries(j.tempsRepetition).filter(([, n]) => Number.isFinite(n))) } : {}),
+    ...(j.exploration && typeof j.exploration.cle === 'string' && Number.isFinite(j.exploration.fin) ? { exploration: j.exploration } : {}),
   };
 }

@@ -189,8 +189,13 @@ onglets Progression et Défis (un défi par contenu, comme celui du Castel du G�
 - Butin : runes des sets du donjon (75 %, 1-2★ au B1 → 6★ Rare à Légendaire au B10 ✓), kamas, pierre d'âme 3 %, pierre parfaite 0,3 %
   (à partir du B6, rares comme le veut Mathis), symbole du donjon 25 % (à partir du B3, pour fabriquer plus tard).
   Premier passage : rune une étoile au-dessus (B1 à B5) ou pierre parfaite (B6 à B10).
-- Combats à répétition (5C) : « Répéter ×10/20/30 » dans la préparation (aussi pour l'histoire), auto forcé, vitesse ×1/×2/×3 gardée,
-  « Arrêter après ce combat », arrêt sur défaite ou faute d'énergie, résumé du butin et historique.
+- Combats à répétition (5C, refaits le 29 nov. 2026, maquette « Répétition : » 1C 2A 3 4A 5A) : comme SW ✓, ils tournent en arrière-plan
+  pendant qu'on joue ailleurs (combats simulés, durée tirée du nombre d'actions ⚠) ; case « Combats à rép. ×10/20/30 » dans la préparation ;
+  fenêtre par-dessus l'île : nombre de fois, défaites, temps total / moyen / meilleur, runes gagnées en grille, « Rejouer », « Sélection du donjon »,
+  « Historique » (10 dernières séries), « Vente sélective » ; une défaite n'arrête pas la série ✓ ; arrêt faute d'énergie ; un seul combat à la fois.
+- Combat d'exploration (3, 4A) : donjons seulement, niveaux déjà gagnés ; 2 h / 125 / 45, 4 h / 250 / 90, 8 h / 500 / 180 ✓ ;
+  bonus de combats selon la meilleure moyenne d'une série de 30 sans défaite (< 90 / 60 / 50 / 40 s) ✓ ; butin sans kamas, énergie ni XP.
+  Pour pouvoir le payer, l'énergie maximale passe à 500 (Mathis).
 - Sanctuaires élémentaires : avec l'éveil, après la 0.1. Mission du jour « Gagner 10 combats de donjon » active.
 
 ## Envies de Mathis vues dans SW (vidéo du 15 nov. 2026)

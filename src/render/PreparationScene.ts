@@ -3,7 +3,8 @@ import { monstreCombat, fiche } from '../sim/fiches';
 import { auNiveauMax, definirEquipe, equipePourStage, monstre, peutEvoluer, TAILLE_EQUIPE, trierMonstres, type Joueur, type MonstrePossede, type Tri } from '../sim/joueur';
 import { NIVEAU_MAX, pointsRequis, type Etoiles } from '../sim/progression';
 import { DIFFICULTES, LISTE_STAGES, stage, zone, type Stage } from '../sim/stages';
-import { lancerCombat, nouvelleRepetition } from './lancement';
+import { lancerCombat } from './lancement';
+import { lancerRepetition, repetitionActive } from '../sim/repetition';
 import { ELEMENTS, type Element, type Stats } from '../sim/types';
 import { LOOKS } from './looks';
 import { distant } from './assetUrl';
@@ -123,13 +124,27 @@ export class PreparationScene extends Phaser.Scene {
     this.dessiner();
   }
 
-  private repetitions = 10;
+  /** Combats à répétition (maquette « Répétition : » 2A) : case cochée, 10 / 20 / 30 fois, en arrière-plan. */
+  private repetitions = 30;
+  private cocheRepetition = false;
 
-  private combattre(repetitions = 0) {
+  private combattre() {
     if (!this.equipe.length) return;
-    this.joueur = definirEquipe(this.joueur, this.equipe, this.stage.id);
+    this.joueur = definirEquipe(charger(), this.equipe, this.stage.id);
+    if (repetitionActive(this.joueur)) {
+      const r = this.joueur.repetition!;
+      return this.avis(`Des combats à répétition sont en cours (${r.combats.length} / ${r.total}). Tu peux les arrêter depuis l'île, bouton « Combats à répétition ».`);
+    }
+    if (this.cocheRepetition) {
+      try {
+        this.joueur = lancerRepetition(this.joueur, this.stage.id, this.repetitions, (Date.now() ^ (Math.random() * 1e9)) >>> 0, Date.now());
+      } catch (e) { return this.avis((e as Error).message); }
+      sauver(this.joueur);
+      this.scene.start('ile', { ouvrir: 'repetition' });
+      return;
+    }
     sauver(this.joueur);
-    if (!lancerCombat(this, this.stage.id, repetitions ? nouvelleRepetition(repetitions) : undefined)) this.avis(`Pas assez d'énergie : il en faut ${this.stage.cout}. Elle revient d'elle-même, 1 toutes les 5 minutes.`);
+    if (!lancerCombat(this, this.stage.id)) this.avis(`Pas assez d'énergie : il en faut ${this.stage.cout}. Elle revient d'elle-même, 1 toutes les 5 minutes.`);
   }
 
   private avis(msg: string) {
@@ -284,17 +299,17 @@ export class PreparationScene extends Phaser.Scene {
     this.t(658, yb, chef ? `♛ Leader : ${fiche(chef.id).nom} · ${lead ? texteLeader(lead) : 'pas de skill de leader'}` : '♛ Le premier monstre de l\'équipe est le leader.', 13, '#ffe08a', true, 0);
     if (chef) this.t(658, yb + 24, 'Le premier monstre de l\'équipe est le leader : retire-le pour changer.', 11, '#7d9184', false, 0);
 
-    const b = bouton(this, 1140, 660, 200, 54, 'Combattre', true, () => this.combattre());
+    // comme SW : case « Combats à rép. ×30 » au-dessus du bouton, qui devient « Combats à répétition »
+    const rep = this.cocheRepetition;
+    const b = bouton(this, 1140, 660, 220, 54, rep ? 'Répétition' : 'Combattre', true, () => this.combattre());
     this.g(b.fond); this.g(b.t);
-    const cout = coutBouton(this, b, this.stage.cout);
+    const cout = coutBouton(this, b, rep ? `${this.stage.cout} ×${this.repetitions}` : this.stage.cout);
     for (const o of cout) this.g(o);
     if (!this.equipe.length) { b.griser(); for (const o of cout) o.setAlpha(0.5); }
-    // combats à répétition (maquette « Donjons : » 5C) : 10, 20 ou 30 fois, en auto
-    const r = bouton(this, 905, 660, 200, 54, `↻ Répéter ×${this.repetitions}`, false, () => this.combattre(this.repetitions));
-    r.t.setFontSize(15); this.g(r.fond); this.g(r.t);
-    if (!this.equipe.length) r.griser();
-    const nb = this.t(905, 622, '10 · 20 · 30', 12, '#c9cfc4', true).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(10, 3, 10, 3);
-    nb.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.repetitions = this.repetitions >= 30 ? 10 : this.repetitions + 10; this.dessiner(); });
+    const case_ = this.t(1036, 612, `${rep ? '☑' : '☐'}  Combats à rép.`, 14, rep ? '#b9e61c' : '#ffffff', true, 0);
+    case_.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.cocheRepetition = !this.cocheRepetition; this.dessiner(); });
+    const nb = this.t(1190, 612, `×${this.repetitions}`, 14, '#ffe08a', true, 0).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(8, 3, 8, 3);
+    nb.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.repetitions = this.repetitions >= 30 ? 10 : this.repetitions + 10; this.cocheRepetition = true; this.dessiner(); });
   }
 
   // ───────────── fiche détaillée ─────────────

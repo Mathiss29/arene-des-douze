@@ -62,6 +62,8 @@ try {
   await ecran('Monstres (grille)', 'monstres');
   await ecran('Monstres (détail)', 'monstres', { uid: 1, vue: 'detail' });
   await ecran('Options', 'options');
+  await ecran('Combats à répétition', 'ile', { ouvrir: 'repetition' });
+  await ecran('Combat d\'exploration', 'ile', { ouvrir: 'exploration' });
 } finally {
   await navigateur.close();
   await serveur.close();

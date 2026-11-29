@@ -137,7 +137,7 @@ export function bouton(scene: Phaser.Scene, x: number, y: number, w: number, h: 
 }
 
 /** Ajoute le coût en énergie (vraie icône) à droite du libellé d'un bouton ; renvoie les objets ajoutés. */
-export function coutBouton(scene: Phaser.Scene, b: { fond: { x: number; y: number }; t: Phaser.GameObjects.Text }, n: number) {
+export function coutBouton(scene: Phaser.Scene, b: { fond: { x: number; y: number }; t: Phaser.GameObjects.Text }, n: number | string) {
   const taille = parseFloat(String(b.t.style.fontSize)) || 17;
   const n0 = scene.add.text(0, b.fond.y, `${n}`, { fontFamily: POLICE, fontSize: `${taille}px`, fontStyle: '600', color: b.t.style.color as string })
     .setOrigin(0, 0.5).setDepth(b.t.depth);

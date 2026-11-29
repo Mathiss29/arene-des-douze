@@ -1,4 +1,5 @@
 import { lireSauvegarde, nouveauJoueur, type Joueur } from '../sim/joueur';
+import { avancerRepetition } from '../sim/repetition';
 
 /**
  * Sauvegarde locale (navigateur). Le stockage peut être absent ou plein : on joue quand même, sans sauvegarde.
@@ -14,7 +15,12 @@ export function charger(): Joueur {
     const brut = localStorage.getItem(CLE);
     if (brut) {
       const j = lireSauvegarde(JSON.parse(brut));
-      if (j) return j;
+      // les combats à répétition tournent en arrière-plan : chaque écran rattrape le temps passé en se chargeant
+      if (j) {
+        const k = avancerRepetition(j, Date.now());
+        if (k !== j) sauver(k);
+        return k;
+      }
       localStorage.setItem(`${CLE}:illisible:${new Date().toISOString()}`, brut);
       localStorage.removeItem(CLE);
     }

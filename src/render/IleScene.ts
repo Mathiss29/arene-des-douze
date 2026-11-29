@@ -10,6 +10,7 @@ import { aRecevoirChemin } from '../sim/chemin';
 import { Particules, type SysData } from './particules';
 import { ENERGIE, energie } from '../sim/energie';
 import { aRecevoirRetour, lancerRetour } from '../sim/retour';
+import { avancerRepetition, repetitionActive } from '../sim/repetition';
 import { CHIFFRES, H, OR, POLICE, W, bouton, chargerUi, fmt, plaqueRessource, texte, texturePierreAme } from './ui';
 
 /**
@@ -70,7 +71,8 @@ export class IleScene extends Phaser.Scene {
 
   constructor() { super('ile'); }
 
-  init() { this.joueur = charger(); this.eaux = []; this.lumieres = []; this.etiquettes = []; this.glisse = null; this.pince = null; }
+  private aOuvrir?: 'repetition' | 'exploration';
+  init(data?: { ouvrir?: 'repetition' | 'exploration' }) { this.aOuvrir = data?.ouvrir; this.joueur = charger(); this.eaux = []; this.lumieres = []; this.etiquettes = []; this.glisse = null; this.pince = null; }
 
   preload() {
     chargerUi(this, []);
@@ -210,7 +212,7 @@ export class IleScene extends Phaser.Scene {
     this.bulleMine.add([fondB, ic, this.texteMine]);
     u.add(this.bulleMine);
     this.majMine();
-    this.time.addEvent({ delay: 1000, loop: true, callback: () => { this.majMine(); this.majBourse(); } });
+    this.time.addEvent({ delay: 1000, loop: true, callback: () => { this.majMine(); this.majBourse(); this.majRepetition(); } });
 
     // Combattre : ouvre la carte des combats (comme le Zaap)
     const b = bouton(this, W - 110, H - 46, 180, 56, 'Combattre', true, () => this.ouvrir('zaap'), 20);
@@ -224,8 +226,46 @@ export class IleScene extends Phaser.Scene {
     ]).setDepth(25);
     u.add([bm.fond, bm.t, this.pastilleMissions]);
     this.majPastilleMissions();
+    // Combats à répétition et combat d'exploration (maquette « Répétition : » 1C) : deux boutons en bas, comme la barre de SW
+    const br = bouton(this, W - 476, H - 46, 176, 50, 'Combats à rép.', false, () => this.ouvrirFenetre('repetition'), 20);
+    const bx = bouton(this, W - 668, H - 46, 192, 50, 'Exploration', false, () => this.ouvrirFenetre('exploration'), 20);
+    for (const b of [br, bx]) b.t.setFontSize(15);
+    this.etatRep = texte(this, W - 476, H - 82, '', 12, '#ffffff', true, 0.5, 0.5).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(8, 3, 8, 3).setDepth(25);
+    this.etatExp = texte(this, W - 668, H - 82, '', 12, '#ffffff', true, 0.5, 0.5).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(8, 3, 8, 3).setDepth(25);
+    u.add([br.fond, br.t, bx.fond, bx.t, this.etatRep, this.etatExp]);
+    this.majRepetition();
+    if (this.aOuvrir) this.time.delayedCall(50, () => this.ouvrirFenetre(this.aOuvrir!));
     u.add(texte(this, 16, H - 14, 'Glisse pour te déplacer · molette ou deux doigts pour zoomer · touche un bâtiment', 12, '#e9efe6', false, 0, 1)
       .setBackgroundColor('rgba(8,14,11,0.7)').setPadding(8, 4, 8, 4));
+  }
+
+  private etatRep!: Phaser.GameObjects.Text;
+  private etatExp!: Phaser.GameObjects.Text;
+
+  /** Les combats à répétition avancent tant que l'île est ouverte ; état au-dessus des deux boutons. */
+  private majRepetition() {
+    if (!this.etatRep || this.scene.isActive('repetition')) return;
+    const now = Date.now(), k = avancerRepetition(this.joueur, now);
+    if (k !== this.joueur) { this.joueur = k; sauver(k); }
+    const r = this.joueur.repetition, e = this.joueur.exploration;
+    const actif = repetitionActive(this.joueur);
+    this.etatRep.setText(actif ? `↻ ${r!.combats.length} / ${r!.total}` : 'Fini ✓').setColor(actif ? '#ffffff' : '#b9e61c').setVisible(!!r);
+    if (e) {
+      const reste = e.fin - now, h = Math.floor(reste / 3_600_000), m = Math.ceil((reste % 3_600_000) / 60_000);
+      this.etatExp.setText(reste <= 0 ? 'Butin à recevoir !' : `${h ? `${h} h ` : ''}${m} min`).setColor(reste <= 0 ? '#b9e61c' : '#ffffff').setVisible(true);
+    } else this.etatExp.setVisible(false);
+  }
+
+  /** Ouvre la fenêtre par-dessus l'île (l'île ne répond plus pendant ce temps). */
+  private ouvrirFenetre(mode: 'repetition' | 'exploration') {
+    this.input.enabled = false;
+    this.scene.launch('repetition', { mode });
+    this.scene.bringToTop('repetition');
+    this.scene.get('repetition').events.once('fermee', () => {
+      this.input.enabled = true;
+      this.joueur = charger();
+      this.majBourse(); this.majRepetition(); this.majPastilleMissions();
+    });
   }
 
   private majPastilleMissions() { this.pastilleMissions.setVisible(aRecevoir(this.joueur, Date.now()) || aRecevoirRetour(this.joueur, Date.now())); }
