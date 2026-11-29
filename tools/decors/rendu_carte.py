@@ -10,7 +10,7 @@ els += [('fg', e) for e in md['foregroundElements']]
 cache = {}
 def tex(g):
     if g not in cache:
-        p = f'' + os.environ.get('GFX', 'gfx') + '/{g}.png'; cache[g] = Image.open(p).convert('RGBA') if os.path.exists(p) else None
+        p = os.path.join(os.environ.get('GFX', 'gfx'), f'{g}.png'); cache[g] = Image.open(p).convert('RGBA') if os.path.exists(p) else None
     return cache[g]
 # cadre officiel d'une carte : 14 x 40 cases de 86 x 43 (repère de arenes.py de Diablofus)
 x0, y0, x1, y1 = -620, -490, -620 + 1204, -490 + 860

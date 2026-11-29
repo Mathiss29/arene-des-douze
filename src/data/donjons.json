@@ -14,7 +14,7 @@
   "id": "dragon_cochon",
   "nom": "Antre du Dragon Cochon",
   "zone": "madrestam",
-  "arene": "arenes/chateau_ww.webp",
+  "arene": "arenes/antre_dragon_cochon.webp",
   "sets": ["ecaflip", "zobal", "pandawa", "sacrieur", "cra"],
   "symbole": "Groin du Dragon Cochon",
   "texte": "Le Dragon Cochon garde des runes d'Ecaflip, Zobal, Pandawa, Sacrieur et Crâ."
