@@ -54,6 +54,11 @@ Le GDD est dans `docs/GDD.md` ; la feuille de route de l'alpha dans `docs/ALPHA.
 - Pierres d'invocation : `public/assets/ui/pierres/<pierre>.webp` (images générées avec ChatGPT par Mathis), chargées par `chargerUi()` sous la clé `pierre_<pierre>`.
 - Icônes de ressources (images de Mathis, ChatGPT) : `public/assets/ui/icones/` (énergie, kama, kamas = tas, fragment, symbole_<donjon>, clé), clés `icone_<nom>` (le tas reste `kamas_tas`) ;
   `plaqueRessource()` pour le bandeau, `coutEnergie()` et `coutBouton()` pour les coûts (plus de « ⚡ » en texte).
+- Décors de combat : les vraies cartes de Dofus 3, une par stage (maquette « Décors : » 1A 2A), rendues en 2x dans `public/assets/arenes/`
+  (`arene` de `stages.json` / `donjons.json` ; `imageArene()` / `poserArene()` dans `assetUrl.ts`). Outils dans `tools/decors/` :
+  `map_dump.py` de Diablofus pour la carte (`mapdata_assets_world_<id >> 18>`), `extrait2x.py` / `extrait_gros.py` (paquets de 700 Mo,
+  sans tout charger en mémoire) pour les textures des paquets `Map/Textures/2x`, puis `GFX=dossier python3 rendu_carte.py map_<id>.json sortie.webp 1`
+  (le « 1 » retire le décor qui gênerait les monstres, d'après leurs places dans `CombatScene`).
 - Effets maison (`src/render/effets.ts`, choix de Mathis : plus beaux que les effets officiels) : particules et halos générés par le jeu,
   une matière par élément (braises, bulles, feuilles, rayons dorés, fumée), cercle runique, halo, moment de l'éveil.
 - Effets officiels de Dofus 3 (`src/render/fx.ts`, gardés pour plus tard) : atlas dans `public/assets/fx`, images sur le R2 (`fx/fx_<id>.webp`), définitions dans `src/data/fx.json`.

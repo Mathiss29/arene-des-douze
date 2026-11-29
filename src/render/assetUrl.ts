@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 /**
  * Adresses des planches de monstres.
  * - Les atlas JSON sont dans public/assets/sprites (copiés depuis Diablofus).
@@ -16,3 +17,13 @@ export const atlasPlanche = (cle: string) => `assets/sprites/${cle}.json`;
 
 /** Fichier lourd hébergé sur le R2 (décors d'arène…), ex. « mondes/astrub/sol_arene_kwakwa.webp ». */
 export const distant = (chemin: string) => `${DISTANT}/${chemin}`;
+
+/** Arène de combat : celles du jeu (« arenes/kwakwa.webp », recomposées avec leur décor) sont dans le dépôt, les autres sur le R2. */
+export const imageArene = (chemin: string) => (chemin.startsWith('arenes/') ? `assets/${chemin}` : distant(chemin));
+
+/** Pose l'arène en plein écran : nos arènes sont déjà cadrées en 16/9 ; les anciennes du R2 gardent leur recadrage. */
+export function poserArene(scene: Phaser.Scene, chemin: string, largeur: number, hauteur: number) {
+  if (chemin.startsWith('arenes/')) return scene.add.image(0, 0, `arene:${chemin}`).setOrigin(0).setDisplaySize(largeur, hauteur);
+  const s = largeur / 2300;
+  return scene.add.image(-520 * s, -600 * s, `arene:${chemin}`).setOrigin(0).setScale(s);
+}

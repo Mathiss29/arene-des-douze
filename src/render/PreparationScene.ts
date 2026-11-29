@@ -7,7 +7,7 @@ import { lancerCombat } from './lancement';
 import { lancerRepetition, repetitionActive } from '../sim/repetition';
 import { ELEMENTS, type Element, type Stats } from '../sim/types';
 import { LOOKS } from './looks';
-import { distant } from './assetUrl';
+import { imageArene, poserArene } from './assetUrl';
 import { creerAnimations } from './animations';
 import { charger, sauver } from './sauvegarde';
 import { carteMonstre, chargerIdentite } from './identite';
@@ -49,7 +49,7 @@ export class PreparationScene extends Phaser.Scene {
     this.load.on('progress', progres);
     this.load.once('complete', () => { this.load.off('progress', progres); t.destroy(); });
     const cle = `arene:${this.stage.arene}`;
-    if (!this.textures.exists(cle)) this.load.image(cle, distant(this.stage.arene));
+    if (!this.textures.exists(cle)) this.load.image(cle, imageArene(this.stage.arene));
     // portraits en vignettes ; la planche d'un monstre n'est chargée qu'en ouvrant sa fiche
     chargerUi(this, []);
     chargerIdentite(this);
@@ -63,8 +63,7 @@ export class PreparationScene extends Phaser.Scene {
     this.calqueFiche = [];
     this.input.mouse?.disableContextMenu();
     this.cameras.main.setBackgroundColor('#0b120e');
-    const s = W / 2300;
-    this.add.image(-520 * s, -600 * s, `arene:${this.stage.arene}`).setOrigin(0).setScale(s);
+    poserArene(this, this.stage.arene, W, H);
     this.add.rectangle(W / 2, H / 2, W, H, 0x050a08, 0.6).setDepth(1);
     this.dessiner();
   }

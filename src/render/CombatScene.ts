@@ -15,7 +15,7 @@ import { charger, sauver } from './sauvegarde';
 import { NIVEAU_MAX, XP_NIVEAU, type Etoiles } from '../sim/progression';
 import { avantage, estBonus, type Element, type Sort, type TypeEffet } from '../sim/types';
 import { LOOKS, teinter } from './looks';
-import { distant } from './assetUrl';
+import { imageArene, poserArene } from './assetUrl';
 import { creerAnimations, FPS, origine } from './animations';
 import { preparerTextures } from './effets';
 import { bouton, caseSombre, coutBouton, chargerUi, monstreNet, OR, planchePrete, panneau, portrait, texte, texturePierreAme } from './ui';
@@ -122,7 +122,7 @@ export class CombatScene extends Phaser.Scene {
     chargerIdentite(this);
     this.joueur = charger();
     this.stage = stage(this.stageId);
-    if (!this.textures.exists(`arene:${this.stage.arene}`)) this.load.image(`arene:${this.stage.arene}`, distant(this.stage.arene));
+    if (!this.textures.exists(`arene:${this.stage.arene}`)) this.load.image(`arene:${this.stage.arene}`, imageArene(this.stage.arene));
     const ennemis = this.stage.ennemis.map((e) => e.id);
     // renforts des boss (donjons) : leurs planches aussi
     const renforts = ennemis.flatMap((id) => monstreCombat(id).sorts.flatMap((s) => s.invoque?.ids ?? []));
@@ -144,8 +144,7 @@ export class CombatScene extends Phaser.Scene {
 
     // Arène : la salle des Scarafeuilles (recadrée sur la zone de combat)
     this.cameras.main.setBackgroundColor('#0b120e');
-    const s = W / 2300;
-    this.add.image(-520 * s, -600 * s, `arene:${this.stage.arene}`).setOrigin(0).setScale(s);
+    poserArene(this, this.stage.arene, W, H);
 
     this.graine = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
     this.combat = new Combat({

@@ -2,7 +2,7 @@
  {
   "id": "astrub-1",
   "nom": "Salle des Scarafeuilles",
-  "arene": "mondes/astrub/sol_arene_scarafeuilles.webp",
+  "arene": "arenes/scarafeuilles_salle.webp",
   "recompenses": {
    "xp": 700,
    "kamas": 350,
@@ -65,7 +65,7 @@
  {
   "id": "astrub-2",
   "nom": "Champs d'Astrub",
-  "arene": "mondes/astrub/sol_arene_scarafeuilles.webp",
+  "arene": "arenes/champs.webp",
   "recompenses": {
    "xp": 820,
    "kamas": 410,
@@ -128,7 +128,7 @@
  {
   "id": "astrub-3",
   "nom": "Forêt d'Astrub",
-  "arene": "mondes/astrub/sol_arene_scarafeuilles.webp",
+  "arene": "arenes/foret.webp",
   "recompenses": {
    "xp": 960,
    "kamas": 470,
@@ -191,7 +191,7 @@
  {
   "id": "astrub-4",
   "nom": "Cimetière d'Astrub",
-  "arene": "mondes/astrub/sol_arene_scarafeuilles.webp",
+  "arene": "arenes/cimetiere.webp",
   "recompenses": {
    "xp": 1100,
    "kamas": 530,
@@ -254,7 +254,7 @@
  {
   "id": "astrub-5",
   "nom": "Souterrains d'Astrub",
-  "arene": "mondes/astrub/sol_arene_scarafeuilles.webp",
+  "arene": "arenes/souterrains.webp",
   "recompenses": {
    "xp": 1250,
    "kamas": 590,
@@ -317,7 +317,7 @@
  {
   "id": "astrub-6",
   "nom": "Carrière d'Astrub",
-  "arene": "mondes/astrub/sol_arene_scarafeuilles.webp",
+  "arene": "arenes/carriere.webp",
   "recompenses": {
    "xp": 1400,
    "kamas": 650,
@@ -380,7 +380,7 @@
  {
   "id": "astrub-7",
   "nom": "Repaire du Scarafeuille Noir",
-  "arene": "mondes/astrub/sol_arene_scarafeuilles.webp",
+  "arene": "arenes/repaire_scarafeuille_noir.webp",
   "recompenses": {
    "xp": 1600,
    "kamas": 750,
