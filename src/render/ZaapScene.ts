@@ -4,21 +4,23 @@ import { charger, sauver } from './sauvegarde';
 import { type Joueur } from '../sim/joueur';
 import { avantProchaine, energie, ENERGIE } from '../sim/energie';
 import {
-  CHANCE_MONSTRE, DIFFICULTES, ZONES, brecheOuverte, cleStage, difficulteOuverte, prochainStage, stage, stageOuvert, stagesFinis, zoneFinie, zoneOuverte,
+  CHANCE_MONSTRE, DIFFICULTES, RUNES_ZONE, ZONES, setDeZone, brecheOuverte, cleStage, difficulteOuverte, prochainStage, stage, stageOuvert, stagesFinis, zoneFinie, zoneOuverte,
   type Zone,
 } from '../sim/stages';
 import { fiche } from '../sim/fiches';
 import type { Element } from '../sim/types';
-import { COULEUR, H, NOM_ELEMENT, OR, POLICE, W, bouton, chargerUi, coutBouton, coutEnergie, fmt, plaqueRessource, hex, portrait, texte, texturePierreAme } from './ui';
+import { COULEUR, H, OR, POLICE, W, bouton, chargerUi, coutBouton, fmt, plaqueRessource, portrait, texte, texturePierreAme } from './ui';
+import { SETS } from '../sim/runes';
+import { chargerIdentite } from './identite';
 
 /**
- * Zaap : la carte des combats (maquette « Zaap : » 1A…8A et idées 1 à 14).
- * Carte : les zones en îles flottantes dans le ciel d'Incarnam, reliées par un chemin ; les autres modes à droite.
- * Zone : son image en grand, les 7 stages en liste à droite (comme SW), onglets de difficulté, aperçu et butin.
+ * Zaap : la carte des combats (maquette « Zaap : » 1A…8A et idées 1 à 14 ; disposition SW, 29 nov. 2026).
+ * Comme la carte du monde de SW : les zones en îles flottantes (nom et trois étoiles, une par difficulté finie) ;
+ * toucher une zone l'entoure de jaune et ouvre à droite sa fenêtre : « Infos », Normal / Difficile / Enfer,
+ * les 7 stages avec les portraits des ennemis et « GO » avec l'énergie. Les autres modes sont à droite quand la fenêtre est fermée.
  */
-const BAT_ELEMENT: Record<Element, Element> = { feu: 'eau', air: 'feu', eau: 'air', bonta: 'brakmar', brakmar: 'bonta' };
 /** Place des îles sur la carte (centre, largeur), dans l'ordre des zones. */
-const ILES = [[260, 400, 250], [520, 230, 210], [700, 470, 200], [900, 250, 190]] as const;
+const ILES = [[200, 420, 240], [420, 230, 200], [560, 480, 190], [720, 270, 180]] as const;
 const MODES = [
   ['Donjons', 'frigost', ''],
   ['Tour des Dimensions', 'incarnam', 'La Tour des Dimensions (100 étages) arrive plus tard.'],
@@ -28,10 +30,10 @@ const MODES = [
 
 export class ZaapScene extends Phaser.Scene {
   private joueur!: Joueur;
-  private vue: 'carte' | 'zone' = 'carte';
+  /** Zone dont la fenêtre est ouverte (null : fenêtre fermée). */
+  private ouverte: Zone | null = null;
   private zone!: Zone;
   private dif = 0;
-  private choix = 0;
   private calque: Phaser.GameObjects.GameObject[] = [];
   private plaqueEnergie?: ReturnType<typeof plaqueRessource>;
   private avis?: Phaser.GameObjects.Container;
@@ -41,13 +43,13 @@ export class ZaapScene extends Phaser.Scene {
   init(data: { zone?: string; dif?: number; stage?: number }) {
     this.joueur = charger();
     this.zone = ZONES.find((z) => z.id === data?.zone) ?? ZONES[0];
-    this.vue = data?.zone ? 'zone' : 'carte';
+    this.ouverte = data?.zone ? this.zone : null;
     this.dif = data?.dif ?? 0;
-    this.choix = data?.stage ?? this.premierAJouer();
   }
 
   preload() {
     chargerUi(this, []); // portraits : vignettes seulement
+    chargerIdentite(this);
     if (!this.textures.exists('ile_ciel')) this.load.image('ile_ciel', 'assets/ile/ciel.webp');
     for (const n of ['astrub', 'madrestam', 'bastion', 'frigost', 'incarnam', 'mapItemFight_2', 'mapItemBoss_2', 'mapItemStart', 'lock_big', 'mapSelector'])
       if (!this.textures.exists(`zaap_${n}`)) this.load.image(`zaap_${n}`, `assets/zaap/${n}.webp`);
@@ -57,11 +59,6 @@ export class ZaapScene extends Phaser.Scene {
     texturePierreAme(this);
     this.dessiner();
     this.time.addEvent({ delay: 1000, loop: true, callback: () => this.majEnergie() });
-  }
-
-  private premierAJouer() {
-    const i = this.zone.stages.findIndex((_, n) => stageOuvert(this.joueur, this.zone, n, this.dif) && !this.joueur.stagesFinis.includes(cleStage(this.zone.stages[n], this.dif)));
-    return i < 0 ? 0 : i;
   }
 
   private voir(cle: string) {
@@ -76,7 +73,8 @@ export class ZaapScene extends Phaser.Scene {
     for (const o of this.calque) o.destroy();
     this.calque = [];
     this.tweens.killAll();
-    if (this.vue === 'carte') this.carte(); else this.dansZone();
+    this.carte();
+    if (this.ouverte) this.fenetre();
     this.haut();
   }
 
@@ -92,10 +90,8 @@ export class ZaapScene extends Phaser.Scene {
 
   private haut() {
     const j = this.joueur;
-    const ret = this.plaque(16, 14, this.vue === 'carte' ? '‹ Incarnam' : '‹ Carte', '#ffe08a');
-    ret.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
-      if (this.vue === 'carte') this.scene.start('ile'); else { this.vue = 'carte'; this.dessiner(); }
-    });
+    const ret = this.plaque(16, 14, '‹ Incarnam', '#ffe08a');
+    ret.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start('ile'));
     const kamas = plaqueRessource(this, W - 16, 14, 'icone_kama', fmt(j.kamas), '#ffe08a', 1, 900);
     const pierres = plaqueRessource(this, W - 24 - kamas.largeur(), 14, 'pierre_ame', `${j.pierresAme}`, '#d9b3ff', 1, 900);
     this.plaqueEnergie = plaqueRessource(this, pierres.c.x - pierres.largeur() - 8, 14, 'icone_energie', '', '#8fd3ff', 1, 900);
@@ -137,8 +133,8 @@ export class ZaapScene extends Phaser.Scene {
 
     ZONES.forEach((z, i) => this.ile(z, i));
 
-    // autres modes, à droite (verrouillés pour l'instant)
-    MODES.forEach(([nom, img, msg], i) => {
+    // autres modes, à droite (verrouillés pour l'instant) ; cachés quand la fenêtre d'une zone est ouverte
+    if (!this.ouverte) MODES.forEach(([nom, img, msg], i) => {
       const x = W - 86, y = 112 + i * 140, w = 148, h = 124;
       const ouvert = (nom === 'Brèche du jour' && brecheOuverte(j)) || (nom === 'Donjons' && DONJONS.some((d) => donjonOuvert(j, d)));
       const im = this.garder(this.add.image(x, y, `zaap_${img}`).setDisplaySize(w, h).setDepth(10));
@@ -158,7 +154,7 @@ export class ZaapScene extends Phaser.Scene {
 
     // Continuer : le prochain stage à gagner (idée 9)
     const p = prochainStage(j);
-    if (p) {
+    if (p && !this.ouverte) {
       const s = stage(p), z = ZONES.find((x) => x.id === s.zone)!;
       const b = bouton(this, W - 250, H - 44, 240, 54, `Continuer ▸`, true, () => this.ouvrirZone(z, s.dif, s.numero - 1), 1001);
       this.garder(b.fond); this.garder(b.t);
@@ -208,13 +204,19 @@ export class ZaapScene extends Phaser.Scene {
     this.tweens.add({ targets: flot, y: y - 6, duration: 2200 + i * 300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.tweens.add({ targets: m, y: -6, duration: 2200 + i * 300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     // nom, avancée, runes
-    const n = stagesFinis(j, z, 0);
-    const lignes = ouverte ? `${n} / 7 · ${DIFFICULTES[0]}${zoneFinie(j, z, 0) ? ' ✓' : ''}` : z.stages.length ? 'Verrouillée' : 'Bientôt';
+    // choisie : entourée de jaune, comme SW
+    if (this.ouverte === z) {
+      const sel = this.add.graphics().lineStyle(5, 0xffd35a, 1).strokeEllipse(0, 0, w + 14, h + 14);
+      flot.add(sel);
+      this.tweens.add({ targets: sel, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
+    }
+    // nom et trois étoiles (une par difficulté finie), comme SW
     this.t(x, y + h / 2 + 34, z.nom, 15, '#ffffff', true, 0.5, 0, 40).setBackgroundColor('rgba(8,14,11,0.9)').setPadding(12, 5, 12, 5);
-    this.t(x, y + h / 2 + 64, `${lignes}  ·  runes d'${z.runes}`, 11, '#ffe08a', false, 0.5, 0, 40);
+    if (ouverte) [0, 1, 2].forEach((d) => this.t(x - 22 + d * 22, y + h / 2 + 74, '★', 20, zoneFinie(j, z, d) ? '#ffd35a' : '#3a4440', true, 0.5, 0.5, 40).setStroke('#1a1206', 3));
+    else this.t(x, y + h / 2 + 66, z.stages.length ? 'Verrouillée' : 'Bientôt', 11, '#c9cfc4', false, 0.5, 0, 40);
     if (ouverte && !this.vu(`zone:${z.id}`)) this.nouveau(x + w / 2 - 10, y - h / 2 + 6, 41);
-    // récompense de la zone (7A)
-    if (ouverte && z.recompense && !j.recompensesZones.includes(z.id)) {
+    // récompense de la zone (7A) ; dans la fenêtre quand elle est ouverte
+    if (!this.ouverte && ouverte && z.recompense && !j.recompensesZones.includes(z.id)) {
       const ry = y + h / 2 + 104;
       this.garder(this.add.rectangle(x, ry, 250, 46, 0x080e0b, 0.9).setStrokeStyle(1.5, 0xb08a3a).setDepth(40));
       const p = portrait(this, z.recompense.id, x - 100, ry, 36, true, false, 41);
@@ -225,7 +227,7 @@ export class ZaapScene extends Phaser.Scene {
     const zoneClic = this.garder(this.add.zone(x, y, w, h + 40).setDepth(45).setInteractive({ useHandCursor: true }));
     zoneClic.on('pointerdown', () => {
       if (!ouverte) return this.message(z.stages.length ? `Finis d'abord ${ZONES[i - 1].nom} en Normal.` : `${z.nom} arrive bientôt.`);
-      this.ouvrirZone(z, 0);
+      this.ouvrirZone(z, this.ouverte === z ? this.dif : 0);
     });
   }
 
@@ -245,108 +247,128 @@ export class ZaapScene extends Phaser.Scene {
     this.tweens.add({ targets: f, y: y + 12, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
-  private ouvrirZone(z: Zone, dif: number, n?: number) {
-    this.zone = z; this.dif = dif; this.vue = 'zone';
-    this.choix = n ?? this.premierAJouer();
+  private ouvrirZone(z: Zone, dif: number, _n?: number) {
+    this.zone = z; this.dif = dif; this.ouverte = z;
     this.dessiner();
   }
 
-  // ───────────── une zone ─────────────
+  // ───────────── la fenêtre de la zone (comme SW) ─────────────
 
-  private dansZone() {
+  private fenetre() {
     const j = this.joueur, z = this.zone;
-    const fond = this.garder(this.add.image(W / 2, H / 2, `zaap_${z.image}`));
-    fond.setScale(Math.max(W / fond.width, H / fond.height));
-    const voile = this.garder(this.add.graphics());
-    for (let k = 0; k < 40; k++) voile.fillStyle(0x050806, (k / 40) * 0.7).fillRect(W * 0.35 + k * (W * 0.65 / 40), 0, W * 0.65 / 40 + 1, H);
-    this.plaque(16, 60, `${z.nom}`, '#ffffff', 0, 20);
-    this.t(18, 104, `${stagesFinis(j, z, this.dif)} / 7 · ${DIFFICULTES[this.dif]}  ·  runes d'${z.runes}`, 12, '#ffe08a', false, 0, 0).setBackgroundColor('rgba(8,14,11,0.8)').setPadding(8, 3, 8, 3);
-    const premiere = this.voir(`zone:${z.id}`);
+    const fx = 744, fy = 62, fl = W - fx - 14, fh = H - fy - 12, P = 900;
+    this.garder(this.add.rectangle(fx, fy, fl, fh, 0x0a100d, 0.96).setOrigin(0).setStrokeStyle(2, 0xb08a3a).setDepth(P).setInteractive());
+    // image de la zone en bandeau
+    const im = this.garder(this.add.image(fx + fl / 2, fy + 46, `zaap_${z.image}`).setDepth(P + 1));
+    im.setScale(Math.max((fl - 4) / im.width, 88 / im.height));
+    im.setCrop((im.width - (fl - 4) / im.scaleX) / 2, (im.height - 88 / im.scaleY) / 2, (fl - 4) / im.scaleX, 88 / im.scaleY);
+    this.garder(this.add.rectangle(fx + 2, fy + 2, fl - 4, 88, 0x000000, 0.35).setOrigin(0).setDepth(P + 1));
+    this.t(fx + 20, fy + 30, z.nom, 22, '#ffffff', true, 0, 0.5, P + 2).setStroke('#0a100d', 4);
+    this.t(fx + 20, fy + 62, `Runes d'${z.runes}  ·  ${stagesFinis(j, z, this.dif)} / 7 en ${DIFFICULTES[this.dif]}`, 13, '#ffe08a', true, 0, 0.5, P + 2).setStroke('#0a100d', 3);
+    const bi = bouton(this, fx + fl - 132, fy + 30, 96, 34, 'Infos', false, () => this.infos(), P + 3);
+    bi.t.setFontSize(14); this.garder(bi.fond); this.garder(bi.t);
+    const bf = bouton(this, fx + fl - 40, fy + 30, 40, 34, '✕', false, () => { this.ouverte = null; this.dessiner(); }, P + 3);
+    this.garder(bf.fond); this.garder(bf.t);
+    if (this.voir(`zone:${z.id}`) && z.texte) this.bulle(z.texte, 30, 600);
 
-    // panneau
-    const px = 690, py = 66, pw = 574, ph = 638;
-    this.garder(this.add.rectangle(px + pw / 2, py + ph / 2, pw, ph, 0x0a100d, 0.94).setStrokeStyle(2, 0x5d6f52).setDepth(900));
-    // onglets de difficulté (4A)
+    // Normal / Difficile / Enfer
     DIFFICULTES.forEach((d, k) => {
-      const ouvert = difficulteOuverte(j, z, k), x = px + 14 + k * ((pw - 28) / 3) + (pw - 28) / 6, on = k === this.dif;
-      const r = this.garder(this.add.rectangle(x, py + 28, (pw - 28) / 3 - 6, 34, on ? 0xe3b54c : 0x16211c).setStrokeStyle(1.5, on ? 0xe3b54c : 0x3c5045).setDepth(901));
-      this.t(x, py + 28, `${ouvert ? '' : '🔒 '}${d}`, 14, on ? '#1d1405' : ouvert ? '#c9cfc4' : '#6f7f75', true, 0.5, 0.5, 902);
-      if (ouvert && k > 0 && !this.vu(`dif:${z.id}@${k}`)) this.nouveau(x + 60, py + 12, 903);
-      r.setInteractive({ useHandCursor: ouvert }).on('pointerdown', () => {
-        if (!ouvert) return this.message(`${d} s'ouvre quand ${z.nom} est finie en ${DIFFICULTES[k - 1]} (comme SW).`);
+      const ok = difficulteOuverte(j, z, k), l = (fl - 40) / 3, x = fx + 20 + k * (l + 0) + l / 2;
+      const b = bouton(this, x, fy + 122, l - 8, 38, `${ok ? '' : '🔒 '}${d}`, k === this.dif, () => {
+        if (!ok) return this.message(`${d} s'ouvre quand ${z.nom} est finie en ${DIFFICULTES[k - 1]} (comme SW).`);
         this.voir(`dif:${z.id}@${k}`);
-        this.dif = k; this.choix = this.premierAJouer(); this.dessiner();
-      });
+        this.dif = k; this.dessiner();
+      }, P + 3);
+      b.t.setFontSize(15); this.garder(b.fond); this.garder(b.t);
+      if (!ok) { b.fond.setAlpha(0.5); b.t.setAlpha(0.6); }
+      if (ok && k > 0 && !this.vu(`dif:${z.id}@${k}`)) this.nouveau(x + l / 2 - 24, fy + 104, P + 5);
     });
-    // liste des 7 stages (3A)
-    z.stages.forEach((id, n) => {
-      const s = stage(cleStage(id, this.dif)), y = py + 70 + n * 42, on = n === this.choix;
-      const ouvert = stageOuvert(j, z, n, this.dif), fait = j.stagesFinis.includes(s.id);
-      const r = this.garder(this.add.rectangle(px + pw / 2, y + 16, pw - 28, 38, on ? 0x1d2a20 : 0x121c17).setStrokeStyle(1.5, on ? 0xe3b54c : 0x121c17).setDepth(901));
-      this.garder(this.add.image(px + 34, y + 16, n === 6 ? 'zaap_mapItemBoss_2' : 'zaap_mapItemFight_2').setDisplaySize(n === 6 ? 34 : 30, n === 6 ? 39 : 34).setDepth(902).setAlpha(ouvert ? 1 : 0.45));
-      this.t(px + 58, y + 6, `Stage ${n + 1} · ${s.nom}`, 14, ouvert ? '#ffffff' : '#6f7f75', true, 0, 0, 902);
-      for (const o of coutEnergie(this, px + pw - 88, y + 16, s.cout, 13, ouvert ? '#8fd3ff' : '#4f6070', 902, ouvert)) this.garder(o);
-      this.t(px + pw - 34, y + 7, fait ? '✓' : ouvert ? '' : '🔒', 15, '#7ee07a', true, 0.5, 0, 902);
-      r.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
-        if (!ouvert) return this.message('Gagne d\'abord le stage d\'avant.');
-        this.choix = n; this.dessiner();
-      });
-    });
-    this.apercu(px, py + 370, pw);
 
-    // Ganymède raconte la zone à la première visite (idée 6), puis guide le premier combat (idée 13)
-    if (premiere && z.texte) this.bulle(z.texte, 30, 470);
-    else if (!this.vu('tuto:zaap')) { this.bulle('Choisis le stage 1, puis touche « Préparer l\'équipe ».', 300, 520); this.fleche(px + 250, py + 600); }
+    // les 7 stages : nom, ennemis, CLEAR, GO
+    z.stages.forEach((id, n) => {
+      const s = stage(cleStage(id, this.dif)), y = fy + 150 + n * 64;
+      const ok = stageOuvert(j, z, n, this.dif), fait = j.stagesFinis.includes(s.id), suivant = ok && !fait;
+      const f = this.garder(this.add.graphics().setDepth(P + 1));
+      f.fillStyle(suivant ? 0x24301f : n % 2 ? 0x141d18 : 0x18231d, ok ? 1 : 0.6).fillRoundedRect(fx + 14, y, fl - 28, 58, 8);
+      if (suivant) f.lineStyle(2, 0xb9e61c, 1).strokeRoundedRect(fx + 14, y, fl - 28, 58, 8);
+      this.garder(this.add.image(fx + 40, y + 29, n === 6 ? 'zaap_mapItemBoss_2' : 'zaap_mapItemFight_2').setDisplaySize(n === 6 ? 30 : 26, n === 6 ? 34 : 30).setDepth(P + 2).setAlpha(ok ? 1 : 0.4));
+      this.t(fx + 62, y + 15, `${n + 1}. ${s.nom}`, 15, ok ? '#ffffff' : '#6f7a6c', true, 0, 0.5, P + 2);
+      // portraits des ennemis (chacun une fois), le boss entouré de rouge
+      const vus = new Map<string, { etoiles: number; niveau: number; boss: boolean }>();
+      s.vagues.forEach((v, k) => v.forEach((e, i) => {
+        const boss = k === s.vagues.length - 1 && i === s.boss;
+        if (!vus.has(e.id) || boss) vus.set(e.id, { etoiles: e.etoiles, niveau: e.niveau, boss });
+      }));
+      [...vus.entries()].slice(0, 6).forEach(([eid, e], k) => {
+        const x = fx + 74 + k * 32, yy = y + 40;
+        this.garder(this.add.circle(x, yy, 14, 0x1d2a20).setStrokeStyle(e.boss ? 3 : 1.5, e.boss ? 0xff3a20 : COULEUR[fiche(eid).element as Element]).setDepth(P + 2).setAlpha(ok ? 1 : 0.5));
+        const p = portrait(this, eid, x, yy, 28, true, true, P + 3);
+        this.garder(p.sp); this.calque.push(p.masque);
+        if (!ok) p.sp.setAlpha(0.4);
+      });
+      if (fait) {
+        const c = this.t(fx + fl - 196, y + 29, 'CLEAR', 17, '#ffd35a', true, 0.5, 0.5, P + 3).setAngle(-8).setStroke('#6b3d08', 4);
+        this.garder(this.add.rectangle(c.x, c.y, c.width + 14, c.height).setStrokeStyle(2.5, 0xffd35a, 0.9).setAngle(-8).setDepth(P + 3));
+      } else if (!ok) this.t(fx + fl - 196, y + 29, '🔒', 18, '#6f7a6c', false, 0.5, 0.5, P + 2);
+      const go = bouton(this, fx + fl - 82, y + 29, 112, 42, 'GO', ok, () => this.go(s.id, ok, s.cout), P + 3);
+      go.t.setFontSize(17); this.garder(go.fond); this.garder(go.t);
+      for (const o of coutBouton(this, go, s.cout)) { this.garder(o); if (!ok) o.setAlpha(0.5); }
+      if (!ok) { go.fond.setAlpha(0.5); go.t.setAlpha(0.6); }
+    });
+
+    // récompense de la zone (7A)
+    const ry = fy + fh - 28;
+    if (z.recompense && !j.recompensesZones.includes(z.id) && this.dif === 0) {
+      const p = portrait(this, z.recompense.id, fx + 36, ry, 32, true, false, P + 3);
+      this.garder(p.sp); this.calque.push(p.masque);
+      this.t(fx + 60, ry, `Finis ${z.nom} en Normal : ${fiche(z.recompense.id).nom} ${'★'.repeat(z.recompense.etoiles)} t'attend !`, 13, OR, true, 0, 0.5, P + 2);
+    } else this.t(fx + 20, ry, 'Touche « GO » pour préparer ton équipe.', 12.5, '#93a89b', false, 0, 0.5, P + 2);
+
+    // premier combat : Ganymède montre le premier GO (idée 13)
+    if (!this.vu('tuto:zaap')) { this.bulle('Touche « GO » sur le stage 1 pour préparer ton premier combat.', 380, 300); this.fleche(fx + fl - 82, fy + 132); }
   }
 
-  /** Aperçu du stage choisi : ennemis, conseil d'élément, butin, monstres qui peuvent tomber (6A, idées 2 et 8). */
-  private apercu(px: number, py: number, pw: number) {
-    const j = this.joueur, z = this.zone, n = this.choix;
-    const s = stage(cleStage(z.stages[n], this.dif));
-    this.garder(this.add.rectangle(px + pw / 2, py, pw - 28, 1.5, 0x3c5045).setDepth(901));
-    this.t(px + 20, py + 10, `STAGE ${n + 1} · ${s.nom.toUpperCase()}${s.boss !== undefined ? ' · BOSS' : ''}`, 12, OR, true, 0, 0, 902);
-    s.vagues.forEach((v, k) => {
-      const x0 = px + 24 + k * 182;
-      this.t(x0, py + 32, `Vague ${k + 1}`, 10, '#9fb3a6', true, 0, 0, 902);
-      v.forEach((e, i) => {
-        const x = x0 + 18 + i * 42, y = py + 66;
-        const el = fiche(e.id).element as Element, boss = k === s.vagues.length - 1 && i === s.boss;
-        this.garder(this.add.circle(x, y, 19, 0x1d2a20).setStrokeStyle(boss ? 3.5 : 2, boss ? 0xff3a20 : COULEUR[el]).setDepth(902));
-        const p = portrait(this, e.id, x, y, 38, true, true, 903);
-        this.garder(p.sp); this.calque.push(p.masque);
-        this.t(x, y + 21, `${e.etoiles}★${e.niveau}`, 9, boss ? '#ff9b7a' : '#ffe08a', true, 0.5, 0, 904);
-      });
-    });
-    // conseil : l'élément qui a l'avantage sur la plupart des ennemis
-    const compte = new Map<Element, number>();
-    for (const e of s.ennemis) { const b = BAT_ELEMENT[fiche(e.id).element as Element]; compte.set(b, (compte.get(b) ?? 0) + 1); }
-    const conseil = [...compte.entries()].sort((a, b) => b[1] - a[1])[0][0];
-    this.t(px + 20, py + 106, 'Conseil :', 12, '#9fb3a6', false, 0, 0, 902);
-    this.garder(this.add.circle(px + 92, py + 114, 7, COULEUR[conseil]).setDepth(902));
-    this.t(px + 104, py + 105, `${NOM_ELEMENT[conseil]} (avantage sur la plupart des ennemis)`, 13, hex(COULEUR[conseil]), true, 0, 0, 902);
-    // butin
-    const by = py + 136;
-    this.garder(this.add.image(px + 32, by + 10, 'kamas_tas').setDisplaySize(26, 26).setDepth(902));
-    this.t(px + 50, by + 1, `${fmt(s.recompenses.kamas)}`, 14, '#ffffff', true, 0, 0, 902);
-    this.t(px + 130, by + 1, `XP ${fmt(s.recompenses.xp)}`, 14, '#ffffff', true, 0, 0, 902);
-    this.t(px + 240, by + 1, `◆ ${s.recompenses.pierreChance} %${j.stagesFinis.includes(s.id) ? '' : ' (+1 la 1ʳᵉ fois)'}`, 14, '#d9b3ff', true, 0, 0, 902);
-    const peut = [...new Set(s.ennemis.map((e) => fiche(e.id).nom))].join(', ');
-    this.t(px + 20, by + 28, `Peut donner (${CHANCE_MONSTRE} %) : ${peut}`, 12, '#c9cfc4', false, 0, 0, 902).setWordWrapWidth(pw - 40);
-    if (n === 6 && z.recompense && this.dif === 0 && !j.recompensesZones.includes(z.id))
-      this.t(px + 20, by + 48, `+ ${fiche(z.recompense.id).nom} ${'★'.repeat(z.recompense.etoiles)} en finissant la zone`, 12, OR, true, 0, 0, 902);
+  private go(cle: string, ok: boolean, cout: number) {
+    if (!ok) return this.message('Gagne d\'abord le stage d\'avant.');
+    if (energie(this.joueur, Date.now()) < cout) return this.message(`Pas assez d'énergie : il en faut ${cout}. Elle revient d'elle-même, 1 toutes les 5 minutes.`);
+    this.voir('tuto:zaap');
+    this.scene.start('preparation', { stage: cle });
+  }
 
-    // boutons : préparer (énergie) et répéter (plus tard, 8A)
-    const ouvert = stageOuvert(j, z, n, this.dif);
-    const b = bouton(this, px + 210, py + 244, 380, 46, ouvert ? 'Préparer l\'équipe' : 'Gagne le stage d\'avant', true, () => {
-      if (!ouvert) return;
-      if (energie(j, Date.now()) < s.cout) return this.message(`Pas assez d'énergie : il en faut ${s.cout}. Elle revient d'elle-même, 1 toutes les 5 minutes.`);
-      this.voir('tuto:zaap');
-      this.scene.start('preparation', { stage: s.id });
-    }, 1001);
-    this.garder(b.fond); this.garder(b.t);
-    if (ouvert) for (const o of coutBouton(this, b, s.cout)) this.garder(o);
-    if (!ouvert) b.griser();
-    const r = bouton(this, px + 480, py + 244, 150, 46, '↻ Répéter', false, () => this.message('Le combat répété arrive plus tard.'), 1001);
-    this.garder(r.fond); this.garder(r.t);
+  /** « Infos » de la zone, comme SW : la rune de la zone (set et effet), ses chances par difficulté, les monstres qui tombent. */
+  private infos() {
+    const z = this.zone, objets: Phaser.GameObjects.GameObject[] = [];
+    const o = <T extends Phaser.GameObjects.GameObject>(x: T): T => { objets.push(x); return x; };
+    const fermer = () => objets.forEach((x) => x.destroy());
+    const P = 4000, cx = W / 2, fx = cx - 320, fy = 120;
+    o(this.add.rectangle(0, 0, W, H, 0x000000, 0.6).setOrigin(0).setDepth(P).setInteractive()).on('pointerdown', fermer);
+    o(this.add.rectangle(fx, fy, 640, 480, 0x0a100d, 0.98).setOrigin(0).setStrokeStyle(2, 0xb08a3a).setDepth(P + 1).setInteractive());
+    o(texte(this, cx, fy + 30, `${z.nom} · Infos`, 20, '#ffffff', true, 0.5, 0.5).setDepth(P + 2));
+    const bf = bouton(this, fx + 610, fy + 30, 40, 34, '✕', false, fermer, P + 3); o(bf.fond); o(bf.t);
+    const set = setDeZone(z);
+    if (set) {
+      if (this.textures.exists('symboles')) o(this.add.image(fx + 60, fy + 92, 'symboles', set).setDisplaySize(48, 48).setDepth(P + 2));
+      o(texte(this, fx + 96, fy + 80, `Rune de la zone : ${SETS[set].dieu} · ${SETS[set].nom} (${SETS[set].pieces} pièces)`, 15, '#ffffff', true, 0, 0.5).setDepth(P + 2));
+      o(texte(this, fx + 96, fy + 104, SETS[set].effet, 13, '#d9b3ff', false, 0, 0.5).setDepth(P + 2));
+    }
+    // chances de rune par difficulté
+    o(texte(this, fx + 40, fy + 150, 'Difficulté', 13, OR, true, 0, 0.5).setDepth(P + 2));
+    o(texte(this, fx + 220, fy + 150, 'Rune', 13, OR, true, 0, 0.5).setDepth(P + 2));
+    o(texte(this, fx + 420, fy + 150, 'Étoiles', 13, OR, true, 0, 0.5).setDepth(P + 2));
+    RUNES_ZONE.forEach((r, k) => {
+      const y = fy + 182 + k * 30;
+      o(this.add.rectangle(fx + 30, y, 580, 28, k % 2 ? 0x141d18 : 0x18231d).setOrigin(0, 0.5).setDepth(P + 1));
+      o(texte(this, fx + 40, y, DIFFICULTES[k], 14, '#ffffff', true, 0, 0.5).setDepth(P + 2));
+      o(texte(this, fx + 220, y, `${r.chance} % par victoire`, 14, '#e9efe6', false, 0, 0.5).setDepth(P + 2));
+      o(texte(this, fx + 420, y, `${r.min} à ${r.min + 2}★`, 14, '#e9efe6', false, 0, 0.5).setDepth(P + 2));
+    });
+    // monstres qui tombent
+    o(texte(this, fx + 40, fy + 290, `Monstres qui peuvent tomber (${CHANCE_MONSTRE} % par victoire)`, 13, OR, true, 0, 0.5).setDepth(P + 2));
+    const ids = [...new Set(z.stages.flatMap((id) => stage(id).ennemis.map((e) => e.id)))];
+    ids.slice(0, 14).forEach((id, k) => {
+      const x = fx + 64 + (k % 7) * 84, y = fy + 340 + Math.floor(k / 7) * 76;
+      const p = portrait(this, id, x, y, 50, true, false, P + 3); o(p.sp); o(p.masque);
+      o(texte(this, x, y + 36, fiche(id).nom, 10, '#c9cfc4', false, 0.5, 0.5).setDepth(P + 2).setWordWrapWidth(80).setAlign('center'));
+    });
   }
 }

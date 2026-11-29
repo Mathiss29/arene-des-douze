@@ -10,6 +10,7 @@ import { aRecevoirChemin } from '../sim/chemin';
 import { Particules, type SysData } from './particules';
 import { ENERGIE, energie } from '../sim/energie';
 import { aRecevoirRetour, lancerRetour } from '../sim/retour';
+import { medaillonIle, type IconeIle } from './iconesIle';
 import { avancerRepetition, repetitionActive } from '../sim/repetition';
 import { CHIFFRES, H, OR, POLICE, W, bouton, chargerUi, fmt, plaqueRessource, texte, texturePierreAme } from './ui';
 
@@ -153,30 +154,27 @@ export class IleScene extends Phaser.Scene {
     const plaque = (x: number, y: number, t: string, couleur = '#ffffff', ox = 0) =>
       texte(this, x, y, t, 15, couleur, true, ox, 0).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(12, 7, 12, 7);
     u.add(plaque(16, 14, 'Incarnam', '#ffe08a'));
-    // Réception (maquette « Réception : » 1A, 7B) : sous le titre, avec le nombre de cadeaux
-    const rec = plaque(16, 56, 'Réception', '#ffffff').setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start('reception'));
-    u.add(rec);
-    // Chemin de l'invocateur (maquette « Chemin : » 9A, comme SW : en haut à gauche) et bestiaire
-    const ch = plaque(16, 98, 'Chemin de l\'invocateur', '#ffe08a').setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start('chemin'));
-    const be = plaque(16, 140, 'Monstres', '#ffffff').setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start('monstres'));
-    const op = plaque(16, 182, '⚙ Options', '#c9cfc4').setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start('options'));
-    u.add([ch, be, op]);
+    // colonne de gauche, comme SW : médaillons de pierre (Chemin, Réception, Missions, Monstres, Options)
+    const gauche: [IconeIle, string, () => void, { image?: string; monstre?: string }][] = [
+      ['chemin', 'Chemin', () => this.scene.start('chemin'), { image: 'pnj_ganymede' }],
+      ['reception', 'Réception', () => this.scene.start('reception'), {}],
+      ['missions', 'Missions', () => this.scene.start('missions'), {}],
+      ['monstres', 'Monstres', () => this.scene.start('monstres'), { monstre: j.equipe.length ? j.monstres.find((m) => m.uid === j.equipe[0])?.id : undefined }],
+      ['options', 'Options', () => this.scene.start('options'), {}],
+    ];
+    const med: Partial<Record<IconeIle, ReturnType<typeof medaillonIle>>> = {};
+    gauche.forEach(([quoi, nom, action, o], k) => { med[quoi] = medaillonIle(this, 48, 106 + k * 84, 28, quoi, nom, action, o); u.add(med[quoi]!.c); });
     if (aRecevoirChemin(j)) {
-      const px = 16 + ch.width + 2;
-      u.add(this.add.circle(px, 98, 11, 0xe8673f).setStrokeStyle(2, 0xffffff));
-      u.add(this.add.text(px, 98, '!', { fontFamily: CHIFFRES, fontSize: '15px', color: '#ffffff' }).setOrigin(0.5));
+      med.chemin!.pastille('!');
       // Ganymède félicite (maquette « Chemin : » 7A)
-      const b = texte(this, px + 20, 104, 'Ganymède : bravo, une quête du chemin est terminée !', 13, '#1d1405', true, 0, 0)
+      const b = texte(this, 92, 100, 'Ganymède : bravo, une quête du chemin est terminée !', 13, '#1d1405', true, 0, 0.5)
         .setBackgroundColor('#ffe08a').setPadding(10, 5, 10, 5).setShadow(0, 0, '#000', 0);
       u.add(b);
       this.tweens.add({ targets: b, alpha: 0, delay: 6000, duration: 800 });
     }
     const nbCadeaux = cadeaux(j, Date.now()).length;
-    if (nbCadeaux) {
-      const px = 16 + rec.width + 2, py = 56;
-      u.add(this.add.circle(px, py, 12, 0xe8673f).setStrokeStyle(2, 0xffffff));
-      u.add(this.add.text(px, py, String(nbCadeaux), { fontFamily: CHIFFRES, fontSize: '13px', color: '#ffffff' }).setOrigin(0.5));
-    }
+    if (nbCadeaux) med.reception!.pastille(String(nbCadeaux));
+    this.pastilleMissions = med.missions!.pastille('!');
     // bandeau des ressources, comme SW : énergie, kamas, pierres d'âme
     this.bourse = plaqueRessource(this, W - 16, 14, 'icone_kama', '', '#ffe08a', 1);
     this.pierres = plaqueRessource(this, W - 16, 14, 'pierre_ame', `${j.pierresAme}`, '#d9b3ff', 1);
@@ -214,25 +212,15 @@ export class IleScene extends Phaser.Scene {
     this.majMine();
     this.time.addEvent({ delay: 1000, loop: true, callback: () => { this.majMine(); this.majBourse(); this.majRepetition(); } });
 
-    // Combattre : ouvre la carte des combats (comme le Zaap)
-    const b = bouton(this, W - 110, H - 46, 180, 56, 'Combattre', true, () => this.ouvrir('zaap'), 20);
-    u.add([b.fond, b.t]);
-    // Missions du jour (maquette « Missions : » 1A, pastille 9A)
-    const bm = bouton(this, W - 300, H - 46, 160, 50, 'Missions', false, () => this.scene.start('missions'), 20);
-    bm.t.setFontSize(17);
-    this.pastilleMissions = this.add.container(W - 300 + 74, H - 46 - 22, [
-      this.add.circle(0, 0, 11, 0xe8673f).setStrokeStyle(2, 0xffffff),
-      this.add.text(0, 0, '!', { fontFamily: CHIFFRES, fontSize: '15px', color: '#ffffff' }).setOrigin(0.5),
-    ]).setDepth(25);
-    u.add([bm.fond, bm.t, this.pastilleMissions]);
+    // barre du bas, comme SW : Combats à répétition, Combat d'exploration, puis « Combattre » en grand
+    const bc = medaillonIle(this, W - 70, H - 82, 44, 'combat', 'Combattre', () => this.ouvrir('zaap'), { grand: true });
+    const br = medaillonIle(this, W - 178, H - 66, 28, 'repetition', 'Combats à rép.', () => this.ouvrirFenetre('repetition'));
+    const bx = medaillonIle(this, W - 270, H - 66, 28, 'exploration', 'Exploration', () => this.ouvrirFenetre('exploration'));
+    u.add([bc.c, br.c, bx.c]);
     this.majPastilleMissions();
-    // Combats à répétition et combat d'exploration (maquette « Répétition : » 1C) : deux boutons en bas, comme la barre de SW
-    const br = bouton(this, W - 476, H - 46, 176, 50, 'Combats à rép.', false, () => this.ouvrirFenetre('repetition'), 20);
-    const bx = bouton(this, W - 668, H - 46, 192, 50, 'Exploration', false, () => this.ouvrirFenetre('exploration'), 20);
-    for (const b of [br, bx]) b.t.setFontSize(15);
-    this.etatRep = texte(this, W - 476, H - 82, '', 12, '#ffffff', true, 0.5, 0.5).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(8, 3, 8, 3).setDepth(25);
-    this.etatExp = texte(this, W - 668, H - 82, '', 12, '#ffffff', true, 0.5, 0.5).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(8, 3, 8, 3).setDepth(25);
-    u.add([br.fond, br.t, bx.fond, bx.t, this.etatRep, this.etatExp]);
+    this.etatRep = texte(this, W - 178, H - 112, '', 12, '#ffffff', true, 0.5, 0.5).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(8, 3, 8, 3).setDepth(25);
+    this.etatExp = texte(this, W - 270, H - 112, '', 12, '#ffffff', true, 0.5, 0.5).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(8, 3, 8, 3).setDepth(25);
+    u.add([this.etatRep, this.etatExp]);
     this.majRepetition();
     if (this.aOuvrir) this.time.delayedCall(50, () => this.ouvrirFenetre(this.aOuvrir!));
     u.add(texte(this, 16, H - 14, 'Glisse pour te déplacer · molette ou deux doigts pour zoomer · touche un bâtiment', 12, '#e9efe6', false, 0, 1)
@@ -268,7 +256,8 @@ export class IleScene extends Phaser.Scene {
     });
   }
 
-  private majPastilleMissions() { this.pastilleMissions.setVisible(aRecevoir(this.joueur, Date.now()) || aRecevoirRetour(this.joueur, Date.now())); }
+  private majPastilleMissions() {
+    if (!this.pastilleMissions) return; this.pastilleMissions.setVisible(aRecevoir(this.joueur, Date.now()) || aRecevoirRetour(this.joueur, Date.now())); }
 
   private majBourse() {
     this.bourse.ecrire(fmt(this.joueur.kamas));
@@ -414,6 +403,9 @@ export class IleScene extends Phaser.Scene {
     for (const { id, c } of this.etiquettes) {
       const [x, y, l, h] = D.batiments[id], p = this.versEcran(x + l / 2, y + h);
       c.setPosition(p.x, p.y + 4);
+      // l'étiquette s'efface sous la colonne de gauche et la barre du bas
+      const cache = (p.x < 170 && p.y < 520) || (p.x > W - 330 && p.y > H - 140);
+      c.setAlpha(cache ? 0 : 1);
     }
     const mi = D.batiments.mine, pm = this.versEcran(mi[0] + mi[2] / 2, mi[1]);
     this.bulleMine.setPosition(pm.x, pm.y - 6);

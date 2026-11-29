@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { monstreCombat, fiche } from '../sim/fiches';
-import { auNiveauMax, definirEquipe, equipePourStage, monstre, peutEvoluer, TAILLE_EQUIPE, trierMonstres, type Joueur, type MonstrePossede, type Tri } from '../sim/joueur';
+import { definirEquipe, equipePourStage, monstre, peutEvoluer, TAILLE_EQUIPE, trierMonstres, type Joueur, type MonstrePossede, type Tri } from '../sim/joueur';
 import { NIVEAU_MAX, pointsRequis, type Etoiles } from '../sim/progression';
 import { DIFFICULTES, LISTE_STAGES, stage, zone, type Stage } from '../sim/stages';
 import { lancerCombat } from './lancement';
@@ -10,8 +10,9 @@ import { LOOKS } from './looks';
 import { distant } from './assetUrl';
 import { creerAnimations } from './animations';
 import { charger, sauver } from './sauvegarde';
+import { carteMonstre, chargerIdentite } from './identite';
 import { ENERGIE, energie } from '../sim/energie';
-import { bouton, caseSombre, coutBouton, plaqueRessource, chargerPuis, chargerUi, COULEUR, fmt, H, hex, monstreNet, NOM_ELEMENT, NOM_TYPE, nomStat, OR, panneau, portrait, texte, texteLeader, W } from './ui';
+import { bouton, coutBouton, plaqueRessource, chargerPuis, chargerUi, COULEUR, fmt, H, hex, monstreNet, NOM_ELEMENT, NOM_TYPE, nomStat, OR, panneau, portrait, texte, texteLeader, W } from './ui';
 
 /**
  * Préparation d'équipe (maquette « Écrans : » 1B 2B 3B 4A 5A 6A) : collection à gauche, ennemis et équipe à droite.
@@ -19,7 +20,6 @@ import { bouton, caseSombre, coutBouton, plaqueRessource, chargerPuis, chargerUi
  * L'équipe est retenue pour chaque stage, comme dans SW.
  */
 
-const PAR_PAGE = 30;
 const APPUI_LONG = 450;
 const NOMS_TRI: Record<Tri, string> = { etoiles: 'Étoiles', niveau: 'Niveau', element: 'Élément' };
 
@@ -29,7 +29,6 @@ export class PreparationScene extends Phaser.Scene {
   private equipe: number[] = [];
   private tri: Tri = 'etoiles';
   private filtre: Element | null = null;
-  private page = 0;
   private calque: { destroy(): void }[] = [];
   private calqueFiche: { destroy(): void }[] = [];
 
@@ -41,17 +40,19 @@ export class PreparationScene extends Phaser.Scene {
     this.joueur = charger();
     this.stage = stage(data?.stage ?? LISTE_STAGES[0].id);
     this.equipe = equipePourStage(this.joueur, this.stage.id);
-    this.page = 0;
   }
 
   preload() {
     const t = this.add.text(W / 2, H / 2, 'Chargement…', { fontFamily: 'Lexend, sans-serif', fontSize: '18px', color: '#e9efe6' }).setOrigin(0.5);
-    this.load.on('progress', (p: number) => t.setText(`Chargement… ${Math.round(p * 100)} %`));
-    this.load.once('complete', () => t.destroy());
+    // l'écouteur part avec le texte : sinon, à la préparation suivante, il écrirait dans un texte détruit
+    const progres = (p: number) => { if (t.active) t.setText(`Chargement… ${Math.round(p * 100)} %`); };
+    this.load.on('progress', progres);
+    this.load.once('complete', () => { this.load.off('progress', progres); t.destroy(); });
     const cle = `arene:${this.stage.arene}`;
     if (!this.textures.exists(cle)) this.load.image(cle, distant(this.stage.arene));
     // portraits en vignettes ; la planche d'un monstre n'est chargée qu'en ouvrant sa fiche
     chargerUi(this, []);
+    chargerIdentite(this);
     for (const id of new Set(this.joueur.monstres.map((m) => m.id))) {
       for (const s of monstreCombat(id).sorts) if (s.icone && !this.textures.exists(`sort_${s.icone}`)) this.load.image(`sort_${s.icone}`, `assets/ui/sorts/sort_${s.icone}.png`);
     }
@@ -109,6 +110,10 @@ export class PreparationScene extends Phaser.Scene {
       if (performance.now() - debut >= APPUI_LONG) voir(); else clic();
     });
     o.on('pointerout', () => { arreter(); annule = true; });
+    // un doigt qui glisse (collection qu'on fait défiler) n'ouvre ni ne choisit rien
+    let x0 = 0;
+    o.on('pointerdown', (p: Phaser.Input.Pointer) => { x0 = p.x; });
+    o.on('pointermove', (p: Phaser.Input.Pointer) => { if (Math.abs(p.x - x0) > 8) { arreter(); annule = true; } });
     o.once('destroy', arreter);
   }
 
@@ -153,163 +158,182 @@ export class PreparationScene extends Phaser.Scene {
     this.tweens.add({ targets: tx, alpha: 0, delay: 2600, duration: 500, onComplete: () => tx.destroy() });
   }
 
-  // ───────────── écran ─────────────
+  // ───────────── écran, disposé comme SW ─────────────
+  // En haut : « Aptitude leader » en jaune ; au milieu : mon équipe « VS » les ennemis ; en bas : la collection en deux rangées
+  // qu'on fait glisser, tri et filtre à gauche, « Combats à rép. », le bouton de combat et « Annuler » à droite.
+
+  private decalage = 0;
+  private glisse: { x: number; d: number; bouge: boolean } | null = null;
+
+  private retour() {
+    const dj = this.stage.donjon;
+    if (dj) this.scene.start('donjons', { donjon: dj, niveau: this.stage.numero });
+    else this.scene.start('zaap', { zone: this.stage.zone, dif: this.stage.dif, stage: this.stage.numero - 1 });
+  }
 
   private dessiner() {
     for (const o of this.calque) o.destroy();
     this.calque = [];
-    const j = this.joueur;
+    const j = this.joueur, dj = this.stage.donjon;
 
-    const dj = this.stage.donjon;
     const ret = this.t(16, 14, dj ? '‹ Donjons' : '‹ Carte', 15, '#ffe08a', true, 0, 0).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(12, 7, 12, 7);
-    ret.setInteractive({ useHandCursor: true }).on('pointerdown', () => (dj
-      ? this.scene.start('donjons', { donjon: dj, niveau: this.stage.numero })
-      : this.scene.start('zaap', { zone: this.stage.zone, dif: this.stage.dif, stage: this.stage.numero - 1 })));
-    this.t(ret.x + ret.width + 10, 14, dj ? this.stage.nom : `${zone(this.stage.zone).nom} · stage ${this.stage.numero} · ${this.stage.nom} · ${DIFFICULTES[this.stage.dif]}`, 15, '#ffffff', true, 0, 0).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(12, 7, 12, 7);
+    ret.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.retour());
+    this.t(W / 2, 30, dj ? this.stage.nom : `${zone(this.stage.zone).nom} ${this.stage.numero} · ${this.stage.nom} · ${DIFFICULTES[this.stage.dif]}`, 18, '#ffffff', true, 0.5, 0.5).setStroke('#0a100d', 4);
     const pk = plaqueRessource(this, W - 16, 14, 'icone_kama', fmt(j.kamas), '#ffe08a', 1);
     plaqueRessource(this, W - 24 - pk.largeur(), 14, 'icone_energie', `${energie(j, Date.now())} / ${ENERGIE.max}`, '#8fd3ff', 1);
 
+    this.bandeau();
     this.collection();
-    this.cote();
+    this.actions();
   }
 
-  private collection() {
-    const j = this.joueur;
-    this.g(panneau(this, 20, 60, 600, 640));
-    this.t(38, 78, `MES MONSTRES (${j.monstres.length})`, 12, OR, true, 0);
+  /** Mon équipe « VS » les ennemis. */
+  private bandeau() {
+    const Y = 62, HB = 318;
+    const f = this.g(this.add.graphics().setDepth(999));
+    f.fillStyle(0x0b100d, 0.88).fillRoundedRect(16, Y, W - 32, HB, 12).lineStyle(2, 0xb08a3a, 0.8).strokeRoundedRect(16, Y, W - 32, HB, 12);
+    // aptitude leader, en jaune, comme SW
+    const chef = this.equipe.length ? monstre(this.joueur, this.equipe[0]) : null;
+    const lead = chef ? monstreCombat(chef.id).leader : undefined;
+    this.t(36, Y + 22, 'Aptitude leader :', 14, '#ffffff', true, 0, 0.5);
+    this.t(160, Y + 22, chef ? (lead ? `${texteLeader(lead)} (${fiche(chef.id).nom})` : `${fiche(chef.id).nom} n'a pas d'aptitude leader.`) : 'Le premier monstre de l\'équipe est le leader.', 14, '#ffe08a', true, 0, 0.5);
 
-    // Tri
-    let x = 602;
-    for (const tri of (['element', 'niveau', 'etoiles'] as Tri[])) {
-      const actif = tri === this.tri;
-      const b = this.t(x, 72, NOMS_TRI[tri], 12, actif ? '#1d1405' : '#cfdccf', true, 1, 0)
-        .setBackgroundColor(actif ? '#e3b54c' : 'rgba(42,58,50,0.9)').setPadding(10, 5, 10, 5).setShadow(0, 0, '#000', 0);
-      b.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.tri = tri; this.page = 0; this.dessiner(); });
-      x -= b.width + 8;
-    }
-    this.t(x, 77, 'Tri', 12, '#9fb3a6', false, 1, 0);
-
-    // Filtre par élément
-    const presents = ELEMENTS.filter((e) => j.monstres.some((m) => fiche(m.id).element === e));
-    const tous = this.t(38, 112, 'Tous', 12, this.filtre === null ? '#1d1405' : '#cfdccf', true, 0, 0)
-      .setBackgroundColor(this.filtre === null ? '#e3b54c' : 'rgba(42,58,50,0.9)').setPadding(10, 5, 10, 5).setShadow(0, 0, '#000', 0);
-    tous.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.filtre = null; this.page = 0; this.dessiner(); });
-    let fx = 38 + tous.width + 10;
-    for (const e of ELEMENTS) {
-      const actif = this.filtre === e, dispo = presents.includes(e);
-      const fond = this.g(this.add.rectangle(fx + 44, 124, 88, 26, actif ? 0x3a4c42 : 0x1b2722).setStrokeStyle(actif ? 2 : 1, actif ? COULEUR[e] : 0x3c5045).setDepth(1000));
-      this.g(this.add.circle(fx + 14, 124, 6, COULEUR[e]).setDepth(1001).setAlpha(dispo ? 1 : 0.35));
-      this.t(fx + 26, 116, NOM_ELEMENT[e], 12, dispo ? '#e9efe6' : '#5d6f62', true, 0, 0);
-      if (dispo) fond.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.filtre = actif ? null : e; this.page = 0; this.dessiner(); });
-      fx += 96;
-    }
-
-    // Cases
-    const liste = trierMonstres(j.monstres, this.tri).filter((m) => !this.filtre || fiche(m.id).element === this.filtre);
-    const pages = Math.max(1, Math.ceil(liste.length / PAR_PAGE));
-    this.page = Math.min(this.page, pages - 1);
-    liste.slice(this.page * PAR_PAGE, (this.page + 1) * PAR_PAGE).forEach((m, i) => this.caseMonstre(m, 76 + (i % 6) * 93, 198 + Math.floor(i / 6) * 92));
-    if (!liste.length) this.t(320, 300, 'Aucun monstre de cet élément.', 14, '#9fb3a6');
-    if (pages > 1) {
-      const pg = (dx: number, s: string, ok: boolean, f: () => void) => {
-        const b = this.t(320 + dx, 668, s, 16, ok ? '#ffe08a' : '#4d5d53', true, 0.5, 0.5);
-        if (ok) b.setInteractive({ useHandCursor: true }).on('pointerdown', f);
-      };
-      pg(-60, '◀', this.page > 0, () => { this.page--; this.dessiner(); });
-      this.t(320, 668, `${this.page + 1} / ${pages}`, 13, '#cfdccf', true, 0.5, 0.5);
-      pg(60, '▶', this.page < pages - 1, () => { this.page++; this.dessiner(); });
-    }
-    this.t(38, 680, 'Clic : ajouter / retirer  ·  Appui long ou clic droit : fiche', 11, '#7d9184', false, 0, 0);
-  }
-
-  private caseMonstre(m: MonstrePossede, x: number, y: number) {
-    const pris = this.equipe.includes(m.uid);
-    const c = caseSombre(this, x, y, 78);
-    this.g(c.g);
-    const fond = this.g(c.zone);
-    const p = this.portrait(m.id, x, y, 74, false);
-    this.g(this.add.circle(x + 29, y - 29, 6, COULEUR[fiche(m.id).element]).setStrokeStyle(1.5, 0x000000).setDepth(1002));
-    this.t(x - 35, y - 39, this.etoiles(m.etoiles), 10, '#ffcf4a', false, 0).setDepth(1003);
-    const max = auNiveauMax(m);
-    this.t(x + 34, y + 37, max ? 'MAX' : String(m.niveau), max ? 11 : 12, max ? '#ffcf4a' : '#ffffff', true, 1, 1).setDepth(1003);
-    if (peutEvoluer(this.joueur, m.uid)) {
-      this.g(this.add.circle(x - 26, y + 26, 10, 0x2f8f3a).setStrokeStyle(1.5, 0xb6ffb0).setDepth(1003));
-      this.t(x - 26, y + 26, '▲', 11, '#ffffff', true, 0.5, 0.5).setDepth(1004);
-    }
-    if (pris) {
-      p.setTint(0x555555);
-      this.t(x, y, '✓', 30, '#7ee07a', true, 0.5, 0.5).setDepth(1004);
-    }
-    this.cliquable(fond, () => this.basculer(m.uid), () => this.ouvrirFiche(m));
-  }
-
-  /** Côté droit : les 3 vagues ennemies, équipe, leader, bouton Combattre. */
-  private cote() {
-    this.g(panneau(this, 640, 60, 620, 640));
-    // Les 3 vagues ennemies, côte à côte (le boss du stage 7 cerclé de rouge vif)
-    this.t(658, 78, 'ENNEMIS', 12, OR, true, 0);
-    this.stage.vagues.forEach((v, k) => {
-      const x0 = 660 + k * 200;
-      this.t(x0, 100, `VAGUE ${k + 1}`, 11, '#9fb3a6', true, 0);
-      v.forEach((e, i) => {
-        const cx = x0 + 22 + i * 46, cy = 148;
-        const f = fiche(e.id), boss = k === this.stage.vagues.length - 1 && i === this.stage.boss;
-        this.g(this.add.circle(cx, cy, 21, 0x22322b).setStrokeStyle(boss ? 3.5 : 2, boss ? 0xff3a20 : COULEUR[f.element]).setDepth(1000));
-        this.portrait(e.id, cx, cy, 42, true, true);
-        this.t(cx, cy + 24, `${e.etoiles}★ ${e.niveau}`, 10, boss ? '#ff9b7a' : '#ffe08a', true);
-      });
-    });
-    if (this.stage.boss !== undefined) {
-      const b = this.stage.vagues[this.stage.vagues.length - 1][this.stage.boss];
-      this.t(658, 196, `Boss : ${fiche(b.id).nom}`, 12, '#ff9b7a', true, 0);
-    }
-
-    const y0 = 236;
-    this.t(658, y0, `MON ÉQUIPE (${this.equipe.length} / ${TAILLE_EQUIPE})`, 12, OR, true, 0);
+    // mon équipe : 4 places, le leader à gauche avec sa couronne
     for (let i = 0; i < TAILLE_EQUIPE; i++) {
-      const uid = this.equipe[i], y = y0 + 26 + i * 72;
+      const x = 104 + i * 130, y = Y + 150, t = 112, uid = this.equipe[i];
       if (uid === undefined) {
-        this.g(this.add.rectangle(950, y + 31, 584, 62, 0x000000, 0.25).setStrokeStyle(1.5, 0x3c5045).setDepth(1000));
-        this.t(950, y + 22, 'Emplacement libre', 13, '#7d9184');
+        const v = this.g(this.add.graphics().setDepth(1000));
+        v.fillStyle(0x000000, 0.35).fillRoundedRect(x - t / 2, y - t / 2, t, t, 14).lineStyle(2, 0x4e5e52, 1).strokeRoundedRect(x - t / 2, y - t / 2, t, t, 14);
+        this.t(x, y, '+', 36, '#4e5e52', true, 0.5, 0.5);
+        if (i === 0) this.t(x, y - t / 2 - 14, '♛ Leader', 12, '#ffe08a', true, 0.5, 0.5);
         continue;
       }
-      const m = monstre(this.joueur, uid);
-      const f = fiche(m.id);
-      const leader = i === 0;
-      const fond = this.g(this.add.rectangle(950, y + 31, 584, 62, 0x000000, 0.35).setStrokeStyle(leader ? 2.5 : 1.5, leader ? 0xffcf4a : 0x3c5045).setDepth(1000));
-      this.g(this.add.circle(688, y + 31, 26, 0x22322b).setDepth(1000));
-      this.portrait(m.id, 688, y + 31, 52);
-      this.t(724, y + 12, `${leader ? '♛ ' : ''}${f.nom}`, 14, leader ? '#ffe08a' : '#ffffff', true, 0);
-      const max = auNiveauMax(m) ? ' (max)' : '';
-      this.t(724, y + 34, `${this.etoiles(m.etoiles)} · Niv. ${m.niveau}${max} · ${NOM_TYPE[f.type]}`, 11, '#9fb3a6', false, 0);
-      this.g(this.add.circle(1224, y + 16, 6, COULEUR[f.element]).setStrokeStyle(1.5, 0x000000).setDepth(1001));
-      this.t(1224, y + 44, 'Retirer', 11, '#9fb3a6', false, 1, 0.5);
-      // runes du monstre (maquette « Runes : » 1A) : l'équipe est gardée avant de partir
-      const ru = this.t(1150, y + 44, '⬢ Runes', 12, '#d9b3ff', true, 1, 0.5);
+      const m = monstre(this.joueur, uid), fi = fiche(m.id);
+      for (const o of carteMonstre(this, { id: m.id, etoiles: m.etoiles, niveau: m.niveau }, fi.element, x, y, t)) this.g(o);
+      if (i === 0) this.t(x, y - t / 2 - 14, '♛ Leader', 12, '#ffe08a', true, 0.5, 0.5);
+      this.t(x, y + t / 2 + 14, fi.nom, 12.5, '#ffffff', true, 0.5, 0.5);
+      const ru = this.t(x, y + t / 2 + 36, '⬢ Runes', 12, '#d9b3ff', true, 0.5, 0.5).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(8, 3, 8, 3);
       ru.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
         this.joueur = definirEquipe(this.joueur, this.equipe, this.stage.id); sauver(this.joueur);
         this.scene.start('monstre', { uid, retour: { scene: 'preparation', data: { stage: this.stage.id } } });
       });
-      this.cliquable(fond, () => this.basculer(uid), () => this.ouvrirFiche(m));
+      const z = this.g(this.add.zone(x, y, t, t).setDepth(1010));
+      this.cliquable(z, () => this.basculer(uid), () => this.ouvrirFiche(m));
     }
+    this.t(104 + 1.5 * 130, Y + HB - 20, 'Touche un monstre pour le retirer · appui long : sa fiche', 11, '#7d9184', false, 0.5, 0.5);
 
-    const yb = y0 + 26 + TAILLE_EQUIPE * 72 + 8;
-    const chef = this.equipe.length ? monstre(this.joueur, this.equipe[0]) : null;
-    const lead = chef ? monstreCombat(chef.id).leader : undefined;
-    this.t(658, yb, chef ? `♛ Leader : ${fiche(chef.id).nom} · ${lead ? texteLeader(lead) : 'pas de skill de leader'}` : '♛ Le premier monstre de l\'équipe est le leader.', 13, '#ffe08a', true, 0);
-    if (chef) this.t(658, yb + 24, 'Le premier monstre de l\'équipe est le leader : retire-le pour changer.', 11, '#7d9184', false, 0);
+    // VS
+    this.t(640, Y + 150, 'VS', 64, '#ffe9b0', true, 0.5, 0.5).setStroke('#5a3a10', 8).setShadow(0, 4, '#000', 8, true, true);
 
+    // les ennemis : le boss en grand, les autres en petit par vague
+    const s = this.stage, derniere = s.vagues[s.vagues.length - 1], boss = s.boss !== undefined ? derniere[s.boss] : undefined;
+    if (boss) {
+      const fb = fiche(boss.id), bx = 1130, by = Y + 150;
+      for (const o of carteMonstre(this, { id: boss.id, etoiles: boss.etoiles, niveau: boss.niveau }, fb.element, bx, by, 150)) this.g(o);
+      this.g(this.add.rectangle(bx, by, 156, 156).setStrokeStyle(3, 0xff3a20, 0.9).setDepth(1006));
+      this.t(bx, by - 92, 'BOSS', 13, '#ff9b7a', true, 0.5, 0.5);
+      this.t(bx, by + 92, fb.nom, 14, '#ffd7cf', true, 0.5, 0.5);
+    }
+    s.vagues.forEach((v, k) => {
+      const x0 = 760, y = Y + 70 + k * 84;
+      this.t(x0, y - 30, `Vague ${k + 1}`, 11.5, '#9fb3a6', true, 0, 0.5);
+      v.forEach((e, i) => {
+        const x = x0 + 26 + i * 54, est = boss && k === s.vagues.length - 1 && i === s.boss;
+        const fe = fiche(e.id);
+        this.g(this.add.circle(x, y, 23, 0x22322b).setStrokeStyle(est ? 3.5 : 2, est ? 0xff3a20 : COULEUR[fe.element]).setDepth(1000));
+        this.portrait(e.id, x, y, 46, true, true);
+        this.t(x, y + 28, `${e.etoiles}★${e.niveau}`, 10, est ? '#ff9b7a' : '#ffe08a', true, 0.5, 0.5);
+      });
+    });
+  }
+
+  /** La collection en deux rangées, qu'on fait glisser ; tri et élément à gauche. */
+  private collection() {
+    const j = this.joueur, Y = 396, HC = 308, X0 = 136, XL = 900 - X0;
+    const f = this.g(this.add.graphics().setDepth(999));
+    f.fillStyle(0x0b100d, 0.88).fillRoundedRect(16, Y, 900, HC, 12).lineStyle(1.5, 0x3c4c42, 1).strokeRoundedRect(16, Y, 900, HC, 12);
+    // tri et filtre, en colonne à gauche (comme le bouton de tri de SW)
+    const bt = bouton(this, 74, Y + 40, 96, 40, NOMS_TRI[this.tri], false, () => {
+      const l: Tri[] = ['etoiles', 'niveau', 'element']; this.tri = l[(l.indexOf(this.tri) + 1) % 3]; this.decalage = 0; this.dessiner();
+    }, 1002);
+    bt.t.setFontSize(13); this.g(bt.fond); this.g(bt.t);
+    this.t(74, Y + 14, 'Tri', 11, '#9fb3a6', true, 0.5, 0.5);
+    const presents = ELEMENTS.filter((e) => j.monstres.some((m) => fiche(m.id).element === e));
+    [null, ...presents].forEach((e, k) => {
+      const y = Y + 92 + k * 38, on = this.filtre === e;
+      const b = this.g(this.add.rectangle(74, y, 96, 32, on ? 0x2c3a1c : 0x16211c).setStrokeStyle(on ? 2 : 1, on ? 0xb9e61c : 0x3c5045).setDepth(1001));
+      if (e) this.g(this.add.circle(42, y, 6, COULEUR[e]).setDepth(1003));
+      this.t(e ? 54 : 74, y, e ? NOM_ELEMENT[e] : 'Tous', 12, on ? '#ffffff' : '#c9cfc4', true, e ? 0 : 0.5, 0.5).setDepth(1003);
+      b.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.filtre = e; this.decalage = 0; this.dessiner(); });
+    });
+    // deux rangées de cartes, masquées sur la zone
+    const liste = trierMonstres(j.monstres, this.tri).filter((m) => !this.filtre || fiche(m.id).element === this.filtre);
+    const t = 104, pas = 116, colonnes = Math.ceil(liste.length / 2);
+    const max = Math.max(0, colonnes * pas - XL + 10);
+    this.decalage = Math.min(this.decalage, max);
+    const masque = this.make.graphics({}, false).fillRect(X0, Y + 4, XL, HC - 8);
+    const c = this.g(this.add.container(-this.decalage, 0).setDepth(1000).setMask(masque.createGeometryMask()));
+    liste.forEach((m, k) => {
+      const x = X0 + 62 + Math.floor(k / 2) * pas, y = Y + 84 + (k % 2) * 138, pris = this.equipe.includes(m.uid);
+      const o = carteMonstre(this, { id: m.id, etoiles: m.etoiles, niveau: m.niveau }, fiche(m.id).element, x, y, t, { equipe: pris, choisie: pris });
+      c.add(o);
+      if (peutEvoluer(this.joueur, m.uid)) c.add([this.add.circle(x - t / 2 + 12, y + t / 2 - 30, 10, 0x2f8f3a).setStrokeStyle(1.5, 0xb6ffb0), texte(this, x - t / 2 + 12, y + t / 2 - 30, '▲', 11, '#ffffff', true, 0.5, 0.5)]);
+      const nom = texte(this, x, y + t / 2 + 12, fiche(m.id).nom, 11, pris ? '#b9e61c' : '#c9cfc4', true, 0.5, 0.5);
+      c.add(nom);
+      const z = this.add.zone(x, y, t, t);
+      c.add(z);
+      this.cliquable(z, () => { if (!this.glisse?.bouge) this.basculer(m.uid); }, () => { if (!this.glisse?.bouge) this.ouvrirFiche(m); });
+    });
+    if (!liste.length) this.t(X0 + XL / 2, Y + HC / 2, 'Aucun monstre de cet élément.', 14, '#9fb3a6', false, 0.5, 0.5);
+    if (max > 0) this.t(X0 + XL / 2, Y + HC - 12, '‹  Fais glisser ta collection  ›', 11, '#7d9184', false, 0.5, 0.5);
+    // glisser (souris, doigt, molette)
+    this.input.off('pointerdown', this.debutGlisse, this);
+    this.input.off('pointermove', this.mouvementGlisse, this);
+    this.input.off('wheel', this.molette, this);
+    this.input.on('pointerdown', this.debutGlisse, this);
+    this.input.on('pointermove', this.mouvementGlisse, this);
+    this.input.on('wheel', this.molette, this);
+    this.input.once('pointerup', () => setTimeout(() => { this.glisse = null; }, 0));
+    this.rangee = { c, max };
+  }
+
+  private rangee?: { c: Phaser.GameObjects.Container; max: number };
+  private debutGlisse(p: Phaser.Input.Pointer) {
+    if (p.y > 396 && p.y < 704 && p.x > 136 && p.x < 900) this.glisse = { x: p.x, d: this.decalage, bouge: false };
+    this.input.once('pointerup', () => setTimeout(() => { this.glisse = null; }, 0));
+  }
+  private mouvementGlisse(p: Phaser.Input.Pointer) {
+    if (!this.glisse || !p.isDown || !this.rangee) return;
+    const dx = p.x - this.glisse.x;
+    if (Math.abs(dx) > 8) this.glisse.bouge = true;
+    if (this.glisse.bouge) { this.decalage = Phaser.Math.Clamp(this.glisse.d - dx, 0, this.rangee.max); this.rangee.c.setX(-this.decalage); }
+  }
+  private molette(p: Phaser.Input.Pointer, _o: unknown, dx: number, dy: number) {
+    if (!this.rangee || p.y < 396) return;
+    this.decalage = Phaser.Math.Clamp(this.decalage + (dy || dx), 0, this.rangee.max); this.rangee.c.setX(-this.decalage);
+  }
+
+  /** À droite : combats à répétition, le bouton de combat (énergie), Annuler. */
+  private actions() {
+    const X = 932, Y = 396, L = W - 16 - X;
+    const f = this.g(this.add.graphics().setDepth(999));
+    f.fillStyle(0x0b100d, 0.88).fillRoundedRect(X, Y, L, 308, 12).lineStyle(1.5, 0x3c4c42, 1).strokeRoundedRect(X, Y, L, 308, 12);
+    const cx = X + L / 2;
+    this.t(cx, Y + 34, `${this.equipe.length} / ${TAILLE_EQUIPE} monstres`, 15, this.equipe.length ? '#ffffff' : '#ff9b7a', true, 0.5, 0.5);
     // comme SW : case « Combats à rép. ×30 » au-dessus du bouton, qui devient « Combats à répétition »
     const rep = this.cocheRepetition;
-    const b = bouton(this, 1140, 660, 220, 54, rep ? 'Répétition' : 'Combattre', true, () => this.combattre());
+    const case_ = this.t(X + 30, Y + 92, `${rep ? '☑' : '☐'}  Combats à rép.`, 15, rep ? '#b9e61c' : '#ffffff', true, 0, 0.5);
+    case_.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.cocheRepetition = !this.cocheRepetition; this.dessiner(); });
+    const nb = this.t(X + L - 30, Y + 92, `×${this.repetitions}`, 15, '#ffe08a', true, 1, 0.5).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(8, 3, 8, 3);
+    nb.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.repetitions = this.repetitions >= 30 ? 10 : this.repetitions + 10; this.cocheRepetition = true; this.dessiner(); });
+    const b = bouton(this, cx, Y + 170, L - 40, 64, rep ? 'Combats à rép.' : 'Combattre', true, () => this.combattre(), 1002);
+    b.t.setFontSize(rep ? 17 : 20);
     this.g(b.fond); this.g(b.t);
     const cout = coutBouton(this, b, rep ? `${this.stage.cout} ×${this.repetitions}` : this.stage.cout);
     for (const o of cout) this.g(o);
     if (!this.equipe.length) { b.griser(); for (const o of cout) o.setAlpha(0.5); }
-    const case_ = this.t(1036, 612, `${rep ? '☑' : '☐'}  Combats à rép.`, 14, rep ? '#b9e61c' : '#ffffff', true, 0);
-    case_.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.cocheRepetition = !this.cocheRepetition; this.dessiner(); });
-    const nb = this.t(1190, 612, `×${this.repetitions}`, 14, '#ffe08a', true, 0).setBackgroundColor('rgba(8,14,11,0.85)').setPadding(8, 3, 8, 3);
-    nb.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.repetitions = this.repetitions >= 30 ? 10 : this.repetitions + 10; this.cocheRepetition = true; this.dessiner(); });
+    const a = bouton(this, cx, Y + 252, L - 40, 50, 'Annuler', false, () => this.retour(), 1002);
+    this.g(a.fond); this.g(a.t);
   }
 
   // ───────────── fiche détaillée ─────────────

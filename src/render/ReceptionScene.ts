@@ -55,8 +55,8 @@ export class ReceptionScene extends Phaser.Scene {
     const pages = Math.max(1, Math.ceil(liste.length / PAR_PAGE));
     this.page = Math.min(this.page, pages - 1);
     this.g(panneau(this, X0, 60, LARG, 640));
-    this.g(texte(this, X0 + 24, 76, 'Réception', 22, '#ffffff', true, 0, 0));
-    this.g(texte(this, X0 + 150, 84, liste.length ? `${liste.length} cadeau${liste.length > 1 ? 'x' : ''}` : '', 13, '#c9cfc4', false, 0, 0));
+    // le titre est déjà dans le bandeau : ici, seulement le nombre de cadeaux
+    this.g(texte(this, X0 + 24, 92, liste.length ? `${liste.length} cadeau${liste.length > 1 ? 'x' : ''} t'attend${liste.length > 1 ? 'ent' : ''}` : '', 16, '#ffffff', true, 0, 0.5));
     const energie = liste.some((c) => c.contenu.energie), autres = liste.some((c) => !c.contenu.energie && !refusCadeau(this.joueur, c));
     if (energie) { const b = bouton(this, X0 + LARG - 330, 92, 180, 36, 'Recevoir l\'énergie', false, () => this.faire((j) => recevoirEnergie(j, Date.now()))); this.g(b.fond); this.g(b.t); }
     if (autres) { const b = bouton(this, X0 + LARG - 120, 92, 180, 40, 'Tout recevoir', true, () => this.faire((j) => recevoirTout(j, Date.now()))); this.g(b.fond); this.g(b.t); }

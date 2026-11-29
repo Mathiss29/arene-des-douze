@@ -8,7 +8,8 @@ import { lancerCombat, type Repetition } from './lancement';
 import { energie } from '../sim/energie';
 import { DONJONS, NB_NIVEAUX, cleDonjon, niveauOuvert } from '../sim/donjons';
 import { noterMission } from '../sim/missions';
-import { SETS } from '../sim/runes';
+import { GRADES, NOM_STAT_RUNE, SETS, valeurPrincipale, type Rune } from '../sim/runes';
+import { carteMonstre, chargerIdentite, runeMedaillon } from './identite';
 import { fiche } from '../sim/fiches';
 import { charger, sauver } from './sauvegarde';
 import { NIVEAU_MAX, XP_NIVEAU, type Etoiles } from '../sim/progression';
@@ -112,9 +113,13 @@ export class CombatScene extends Phaser.Scene {
 
   preload() {
     const barre = this.add.text(W / 2, H / 2, 'Chargement…', { fontFamily: POLICE, fontSize: '18px', color: '#e9efe6' }).setOrigin(0.5);
-    this.load.on('progress', (p: number) => barre.setText(`Chargement… ${Math.round(p * 100)} %`));
-    this.load.on('loaderror', (f: Phaser.Loader.File) => console.error('Fichier introuvable :', f.key, f.url));
-    this.load.once('complete', () => barre.destroy());
+    // écouteurs retirés à la fin du chargement : sinon « Rejouer » les garderait et écrirait dans un texte détruit
+    const progres = (p: number) => { if (barre.active) barre.setText(`Chargement… ${Math.round(p * 100)} %`); };
+    const erreur = (f: Phaser.Loader.File) => console.error('Fichier introuvable :', f.key, f.url);
+    this.load.on('progress', progres);
+    this.load.on('loaderror', erreur);
+    this.load.once('complete', () => { this.load.off('progress', progres); this.load.off('loaderror', erreur); barre.destroy(); });
+    chargerIdentite(this);
     this.joueur = charger();
     this.stage = stage(this.stageId);
     if (!this.textures.exists(`arene:${this.stage.arene}`)) this.load.image(`arene:${this.stage.arene}`, distant(this.stage.arene));
@@ -153,7 +158,7 @@ export class CombatScene extends Phaser.Scene {
     this.creerInterface();
     if (this.repetition) this.interfaceRepetition();
     this.combat.drainEvenements();
-    this.time.delayedCall(400, () => this.suivant());
+    this.time.delayedCall(300, async () => { await this.bandeauVague(1, this.combat.nbVagues); this.suivant(); });
   }
 
   // ───────────── construction ─────────────
@@ -213,19 +218,20 @@ export class CombatScene extends Phaser.Scene {
     }
 
     // Boutons Auto et ×2 (haut droite)
-    const bouton = (bx: number, texte: string, action: () => void) => this.add.text(bx, 22, texte, {
-      fontFamily: POLICE, fontSize: '14px', fontStyle: '600', color: '#ffffff', backgroundColor: 'rgba(10,20,15,0.8)', padding: { x: 12, y: 7 },
-    }).setOrigin(1, 0).setDepth(3000).setInteractive({ useHandCursor: true }).on('pointerdown', action);
-    this.boutonRapide = bouton(W - 14, '×1', () => { this.vitesseJeu = (this.vitesseJeu % 3) + 1; this.majBoutons(); });
-    this.boutonAuto = bouton(W - 70, 'Auto', () => {
+    // comme SW : vitesse et lecture auto en bas à gauche, les sorts en bas à droite
+    const bouton = (bx: number, texte: string, action: () => void) => this.add.text(bx, H - 22, texte, {
+      fontFamily: POLICE, fontSize: '16px', fontStyle: '600', color: '#ffffff', backgroundColor: 'rgba(10,20,15,0.85)', padding: { x: 14, y: 10 },
+    }).setOrigin(0, 1).setDepth(3000).setInteractive({ useHandCursor: true }).on('pointerdown', action);
+    this.boutonRapide = bouton(18, '×1', () => { this.vitesseJeu = (this.vitesseJeu % 3) + 1; this.majBoutons(); });
+    this.boutonAuto = bouton(84, '▶ Auto', () => {
       this.auto = !this.auto;
       this.majBoutons();
       if (this.auto && !this.occupe && this.combat.acteur?.camp === 'A') this.jouerIA();
       this.majSorts();
     });
-    this.titre = this.add.text(14, 22, '', {
+    this.titre = this.add.text(W - 14, 18, '', {
       fontFamily: POLICE, fontSize: '13px', fontStyle: '600', color: '#ffe08a', backgroundColor: 'rgba(10,20,15,0.8)', padding: { x: 12, y: 7 },
-    }).setDepth(3000);
+    }).setOrigin(1, 0).setDepth(3000);
     this.majTitre();
     this.majBoutons();
 
@@ -511,12 +517,21 @@ export class CombatScene extends Phaser.Scene {
     }
   }
 
-  /** Nom du sort au-dessus du lanceur. */
+  /** Nom du sort en grand avec son icône, en haut au centre, comme SW (sauf le sort de base). */
   private annoncer(vue: Vue, sort: Sort) {
-    const t = this.add.text(vue.x, vue.haut - 14, sort.nom, {
-      fontFamily: POLICE, fontSize: '14px', fontStyle: '600', color: '#ffe08a', backgroundColor: 'rgba(0,0,0,0.6)', padding: { x: 8, y: 3 },
-    }).setOrigin(0.5, 1).setDepth(2600);
-    this.tweens.add({ targets: t, alpha: 0, delay: 700 / this.v, duration: 300, onComplete: () => t.destroy() });
+    if (vue.u.monstre.sorts.indexOf(sort) === 0) return;
+    const allie = vue.u.camp === 'A', y = 104;
+    const nom = this.add.text(0, 0, sort.nom, { fontFamily: POLICE, fontSize: '26px', fontStyle: '600', color: allie ? '#ffffff' : '#ffd7cf' })
+      .setOrigin(0, 0.5).setStroke(allie ? '#16301c' : '#3a1010', 6);
+    const ic = sort.icone && this.textures.exists(`sort_${sort.icone}`) ? this.add.image(0, 0, `sort_${sort.icone}`).setDisplaySize(56, 56) : null;
+    const larg = nom.width + (ic ? 70 : 0) + 60;
+    const fond = this.add.graphics();
+    for (let k = 0; k < 16; k++) fond.fillStyle(allie ? 0x0c1a10 : 0x1a0c0c, 0.85 * Math.sin((Math.PI * (k + 0.5)) / 16)).fillRect(-larg / 2 + (larg * k) / 16, -34, larg / 16 + 1, 68);
+    fond.fillStyle(allie ? 0xb9e61c : 0xff6a4a, 0.9).fillRect(-larg / 2 + 30, 32, larg - 60, 2);
+    if (ic) { ic.setPosition(-larg / 2 + 58, 0); nom.setX(-larg / 2 + 96); } else nom.setOrigin(0.5).setX(0);
+    const c = this.add.container(W / 2, y, [fond, ...(ic ? [ic] : []), nom]).setDepth(2600).setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, x: { from: W / 2 + (allie ? -50 : 50), to: W / 2 }, duration: 180 / this.v, ease: 'Cubic.easeOut' });
+    this.tweens.add({ targets: c, alpha: 0, delay: 900 / this.v, duration: 260 / this.v, onComplete: () => c.destroy() });
   }
 
   private flotter(vue: Vue, texte: string, couleur: string, taille: number, decalage = 0) {
@@ -543,9 +558,32 @@ export class CombatScene extends Phaser.Scene {
     void t;
   }
 
+  /** Nom court du combat, pour le bandeau de vague et l'écran de victoire. */
+  private nomCombat() {
+    return this.stage.donjon ? this.stage.nom : `${zone(this.stage.zone).nom} ${this.stage.numero} · ${this.stage.nom} · ${DIFFICULTES[this.stage.dif]}`;
+  }
+
   private majTitre() {
-    if (this.stage.donjon) { this.titre.setText(`${this.stage.nom}  ·  Vague ${this.combat.vague} / ${this.combat.nbVagues}`); return; }
-    this.titre.setText(`${zone(this.stage.zone).nom} ${this.stage.numero} · ${this.stage.nom} · ${DIFFICULTES[this.stage.dif]}  ·  Vague ${this.combat.vague} / ${this.combat.nbVagues}`);
+    this.titre.setText(this.stage.donjon ? `Niveau ${this.stage.numero}  ·  ${this.combat.vague} / ${this.combat.nbVagues}` : `Stage ${this.stage.numero}  ·  ${this.combat.vague} / ${this.combat.nbVagues}`);
+  }
+
+  /** Bandeau sombre au milieu au début de chaque vague, comme SW : « Astrub 2 · Champs d'Astrub — 1 / 3 ». */
+  private async bandeauVague(vague: number, total: number) {
+    const fond = this.add.graphics().setDepth(3500);
+    for (let k = 0; k < 24; k++) {
+      const a = 0.82 * Math.sin((Math.PI * (k + 0.5)) / 24);
+      fond.fillStyle(0x050806, a).fillRect((W * k) / 24, H / 2 - 64, W / 24 + 1, 104);
+    }
+    fond.fillStyle(0xe3b54c, 0.8).fillRect(W * 0.2, H / 2 - 64, W * 0.6, 2).fillRect(W * 0.2, H / 2 + 38, W * 0.6, 2);
+    const nom = this.add.text(W / 2, H / 2 - 30, this.nomCombat(), { fontFamily: POLICE, fontSize: '22px', fontStyle: '600', color: '#ffe9b0' })
+      .setOrigin(0.5).setStroke('#0a100d', 5).setDepth(3501);
+    const n = this.add.text(W / 2, H / 2 + 6, `${vague} / ${total}`, { fontFamily: POLICE_CHIFFRES, fontSize: '34px', color: '#ffffff' })
+      .setOrigin(0.5).setStroke('#5a2a00', 6).setDepth(3501);
+    const tout = [fond, nom, n];
+    this.tweens.add({ targets: tout, alpha: { from: 0, to: 1 }, duration: 250 });
+    this.tweens.add({ targets: [nom, n], x: { from: W / 2 - 40, to: W / 2 }, duration: 400, ease: 'Cubic.easeOut' });
+    await this.attendre(1100);
+    this.tweens.add({ targets: tout, alpha: 0, duration: 300, onComplete: () => tout.forEach((o) => o.destroy()) });
   }
 
   private estBoss(u: Unite) { return u.camp === 'B' && u.vague === this.combat.nbVagues && this.stage.boss === u.place; }
@@ -559,10 +597,7 @@ export class CombatScene extends Phaser.Scene {
     }
     this.cibleFocus = null;
     this.majTitre();
-    const ban = this.add.image(W / 2, H / 2 - 40, 'background_levelup_banner').setDisplaySize(460, 104).setDepth(3500);
-    const t = this.add.text(W / 2, H / 2 - 50, `Vague ${e.vague} / ${e.total}`, { fontFamily: POLICE_CHIFFRES, fontSize: '40px', color: '#ffffff' })
-      .setOrigin(0.5).setStroke('#5a2a00', 7).setDepth(3501);
-    this.tweens.add({ targets: [ban, t], alpha: { from: 0, to: 1 }, duration: 250 });
+    const bandeau = this.bandeauVague(e.vague, e.total);
     await this.attendre(500);
     for (const uid of e.uids) {
       this.creerVue(this.combat.unite(uid));
@@ -571,8 +606,7 @@ export class CombatScene extends Phaser.Scene {
       this.tweens.add({ targets: vue.sprite, alpha: 1, x: { from: vue.x + 60, to: vue.x }, duration: 450 / this.v, ease: 'Cubic.easeOut' });
     }
     for (const vue of this.vues.values()) this.majVue(vue);
-    await this.attendre(900);
-    this.tweens.add({ targets: [ban, t], alpha: 0, duration: 300, onComplete: () => { ban.destroy(); t.destroy(); } });
+    await bandeau;
     this.majFrise();
     this.majCibles();
   }
@@ -754,9 +788,9 @@ export class CombatScene extends Phaser.Scene {
   }
 
   private majBoutons() {
-    this.boutonAuto.setBackgroundColor(this.auto ? '#c9a24a' : 'rgba(10,20,15,0.8)').setColor(this.auto ? '#1d1405' : '#ffffff');
+    this.boutonAuto.setText(this.auto ? '❚❚ Auto' : '▶ Auto').setBackgroundColor(this.auto ? '#c9a24a' : 'rgba(10,20,15,0.85)').setColor(this.auto ? '#1d1405' : '#ffffff');
     const vite = this.vitesseJeu > 1;
-    this.boutonRapide.setText(`×${this.vitesseJeu}`).setBackgroundColor(vite ? '#c9a24a' : 'rgba(10,20,15,0.8)').setColor(vite ? '#1d1405' : '#ffffff');
+    this.boutonRapide.setText(`×${this.vitesseJeu}`).setBackgroundColor(vite ? '#c9a24a' : 'rgba(10,20,15,0.85)').setColor(vite ? '#1d1405' : '#ffffff');
   }
 
   /**
@@ -779,8 +813,11 @@ export class CombatScene extends Phaser.Scene {
     const victoire = vainqueur === 'A';
     const ban = this.add.image(W / 2, 92, 'background_levelup_banner').setDisplaySize(560, 127).setDepth(D + 1);
     if (!victoire) ban.setTint(0x8a8a8a);
-    this.add.text(W / 2, 80, victoire ? 'Victoire !' : vainqueur === 'B' ? 'Défaite…' : 'Match nul', { fontFamily: POLICE_CHIFFRES, fontSize: '50px', color: victoire ? '#ffffff' : '#ffd7cf' })
-      .setOrigin(0.5).setStroke(victoire ? '#5a2a00' : '#3a1010', 8).setDepth(D + 2);
+    // comme SW : « VICTOIRE » doré, puis le nom du combat
+    const titre = this.add.text(W / 2, 80, victoire ? 'VICTOIRE' : vainqueur === 'B' ? 'DÉFAITE' : 'MATCH NUL', { fontFamily: POLICE_CHIFFRES, fontSize: '54px', color: victoire ? '#ffe36a' : '#ffd7cf' })
+      .setOrigin(0.5).setStroke(victoire ? '#5a2a00' : '#3a1010', 9).setShadow(0, 3, '#000', 6, true, true).setDepth(D + 2);
+    if (victoire) titre.setTint(0xfff6c8, 0xfff6c8, 0xf0b430, 0xf0b430);
+    t(W / 2, 156, this.nomCombat(), 15, '#ffffff', true, 0.5, 0.5);
     this.tweens.add({ targets: ban, scaleX: { from: ban.scaleX * 0.6, to: ban.scaleX }, duration: 350, ease: 'Back.easeOut' });
 
     const avant = this.joueur;
@@ -808,6 +845,14 @@ export class CombatScene extends Phaser.Scene {
       if (butin.zone) butinAffiche.push({ cle: `monstre:${butin.zone.id}`, n: `${fiche(butin.zone.id).nom} ${'★'.repeat(butin.zone.etoiles)}`, label: `récompense de ${zone(this.stage.zone).nom}, à la Réception !` });
     }
 
+    // comme SW : l'objet gagné s'ouvre en fenêtre, une fois les barres d'XP remplies
+    const nouvelles = (apres.runes ?? []).filter((r) => !(avant.runes ?? []).some((x) => x.uid === r.uid));
+    if (victoire) {
+      const monstres = apres.monstres.filter((m) => !avant.monstres.some((x) => x.uid === m.uid));
+      const objets = [...nouvelles.map((r) => ({ rune: r })), ...monstres.map((m) => ({ monstre: m.id }))];
+      if (objets.length && !this.repetition) this.time.delayedCall(700 + avant.equipe.length * 1250, () => this.objetGagne(objets, 0, apres, D + 20));
+    }
+
     // Monstres sur leurs socles, barres d'XP
     const barres: ((v: number) => void)[] = [];
     avant.equipe.forEach((uid, i) => {
@@ -833,13 +878,17 @@ export class CombatScene extends Phaser.Scene {
     const yb = 520;
     panneau(this, 250, yb - 14, 780, 82, D + 1);
     if (victoire) {
-      t(270, yb - 4, 'BUTIN', 11, '#e3b54c', true, 0);
+      t(270, yb - 4, 'RÉCOMPENSE', 11, '#e3b54c', true, 0);
       const pas = butinAffiche.length > 4 ? 150 : butinAffiche.length > 3 ? 190 : 240;
+      const runesMontrees = [...nouvelles];
       butinAffiche.forEach((o, k) => {
         const x = 360 + k * pas;
         caseSombre(this, x, yb + 30, 60, D + 2);
         if (o.cle.startsWith('monstre:')) portrait(this, o.cle.slice(8), x, yb + 30, 52, false, false, D + 3);
-        else if (o.cle === 'rune') t(x, yb + 10, '⬢', 34, '#c58cff', true);
+        else if (o.cle === 'rune') {
+          const r = runesMontrees.shift();
+          if (r) runeMedaillon(this, r, x, yb + 30, 58, { profondeur: D + 3, sansDetails: true }); else t(x, yb + 10, '⬢', 34, '#c58cff', true);
+        }
         else if (o.cle) this.add.image(x, yb + 30, o.cle).setDisplaySize(44, 44).setDepth(D + 3);
         else t(x, yb + 14, '✦', 26, '#8fd3ff', true);
         t(x + 40, yb + 14, o.n, 20, '#ffffff', true, 0);
@@ -895,6 +944,35 @@ export class CombatScene extends Phaser.Scene {
       if (libelle === '↻ Rejouer') coutBouton(this, b, this.stage.cout);
       x += w + 14;
     });
+  }
+
+  /** Fenêtre de l'objet gagné (rune ou monstre), comme SW : nom ×1, détails, montant actuel, OK. */
+  private objetGagne(objets: ({ rune: Rune } | { monstre: string })[], k: number, j: Joueur, D: number) {
+    if (k >= objets.length || !this.sys.isActive()) return;
+    const o = objets[k], tout: Phaser.GameObjects.GameObject[] = [];
+    const a = <T extends Phaser.GameObjects.GameObject>(x: T): T => { tout.push(x); return x; };
+    const cx = W / 2, cy = H / 2 - 10, L = 440, HT = 350;
+    a(this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0).setDepth(D).setInteractive());
+    a(panneau(this, cx - L / 2, cy - HT / 2, L, HT, D + 1));
+    const tx = (x: number, y: number, s2: string, taille: number, c: string, gras = false) => a(texte(this, x, y, s2, taille, c, gras, 0.5, 0.5).setDepth(D + 3));
+    if ('rune' in o) {
+      const r = o.rune, set = SETS[r.set];
+      for (const x of runeMedaillon(this, r, cx, cy - 64, 104, { profondeur: D + 2 })) a(x);
+      tx(cx, cy + 8, `Rune de ${set.dieu} ${r.etoiles}★ ×1`, 19, '#ffffff', true);
+      tx(cx, cy + 36, `${GRADES[r.grade]} · ${NOM_STAT_RUNE[r.principale].replace(' %', '')} +${valeurPrincipale(r)}${NOM_STAT_RUNE[r.principale].endsWith(' %') ? ' %' : ''}`, 14, '#d9b3ff', true);
+      tx(cx, cy + 60, `${set.nom} (${set.pieces}) : ${set.effet}`, 12.5, '#c9cfc4').setWordWrapWidth(L - 40).setAlign('center');
+      const nr = (j.runes ?? []).length;
+      tx(cx, cy + 92, `Montant actuel : ${nr} rune${nr > 1 ? 's' : ''}`, 12.5, '#93a89b');
+    } else {
+      const f = fiche(o.monstre);
+      for (const x of carteMonstre(this, { id: o.monstre, etoiles: f.etoiles }, f.element, cx, cy - 60, 110)) a((x as unknown as Phaser.GameObjects.Components.Depth).setDepth(D + 2 + ((x as unknown as Phaser.GameObjects.Components.Depth).depth - 1000)) as unknown as Phaser.GameObjects.GameObject);
+      tx(cx, cy + 18, `${f.nom} ×1`, 19, '#ffffff', true);
+      tx(cx, cy + 46, j.monstres.length <= j.places ? 'Il rejoint ta collection !' : 'Collection pleine : il t\'attend à la Réception.', 14, '#b8f5a0', true);
+      tx(cx, cy + 74, `Montant actuel : ${j.monstres.length} / ${j.places} monstres`, 12.5, '#93a89b');
+    }
+    const b = bouton(this, cx, cy + HT / 2 - 34, 160, 44, 'OK', true, () => { tout.forEach((x) => x.destroy()); this.objetGagne(objets, k + 1, j, D); }, D + 3);
+    a(b.fond); a(b.t);
+    this.tweens.add({ targets: tout, alpha: { from: 0, to: 1 }, duration: 200 });
   }
 
   private cumuler(b: ReturnType<typeof tirerButin>) {

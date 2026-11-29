@@ -24,8 +24,7 @@ export class OptionsScene extends Phaser.Scene {
     bandeauPierre(this, 'Incarnam', () => this.scene.start('ile'));
     texte(this, W / 2, 25, 'Options', 21, '#eef2e4', true, 0.5, 0.5).setDepth(2001);
     panneau(this, 340, 80, 600, 580);
-    texte(this, W / 2, 104, 'Options', 24, '#ffffff', true, 0.5, 0);
-    texte(this, W / 2, 140, `Arène des Douze · version ${VERSION_JEU} · fan game gratuit, sans achat`, 13, '#93a89b', false, 0.5, 0);
+    texte(this, W / 2, 108, `Arène des Douze · version ${VERSION_JEU} · fan game gratuit, sans achat`, 13, '#93a89b', false, 0.5, 0);
 
     const ligne = (y: number, titre: string, aide: string, lib: string, vert: boolean, action: () => void) => {
       texte(this, 380, y - 12, titre, 16, '#ffffff', true, 0, 0.5);
