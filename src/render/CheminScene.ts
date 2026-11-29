@@ -19,6 +19,7 @@ const ZX = 276, ZL = 980, CY = 170, CH = 290, CL = 222, CE = 14;
 export class CheminScene extends Phaser.Scene {
   private joueur!: Joueur;
   private onglet: 'progression' | 'defis' = 'progression';
+  /** Palier (Progression) ou défi choisi dans la colonne de gauche. */
   private palier = 0;
   private choisie: Quete | null = null;
   private calque: Phaser.GameObjects.GameObject[] = [];
@@ -49,7 +50,7 @@ export class CheminScene extends Phaser.Scene {
     texte(this, W / 2, 25, 'Chemin de l\'invocateur', 21, '#eef2e4', true, 0.5, 0.5).setDepth(2001);
     // glisser la rangée de cartes (souris ou doigt), molette aussi
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (this.onglet === 'progression' && p.y > CY && p.y < CY + CH && p.x > ZX && p.x < ZX + ZL) this.glisse = { x: p.x, d: this.decalage, bouge: false };
+      if (p.y > CY && p.y < CY + CH && p.x > ZX && p.x < ZX + ZL) this.glisse = { x: p.x, d: this.decalage, bouge: false };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!this.glisse || !p.isDown) return;
@@ -58,7 +59,7 @@ export class CheminScene extends Phaser.Scene {
       if (this.glisse.bouge) this.poser(this.glisse.d - dx);
     });
     this.input.on('pointerup', () => { setTimeout(() => { this.glisse = null; }, 0); });
-    this.input.on('wheel', (_p: unknown, _o: unknown, dx: number, dy: number) => { if (this.onglet === 'progression') this.poser(this.decalage + (dy || dx)); });
+    this.input.on('wheel', (_p: unknown, _o: unknown, dx: number, dy: number) => { this.poser(this.decalage + (dy || dx)); });
     this.dessiner();
   }
 
@@ -69,14 +70,29 @@ export class CheminScene extends Phaser.Scene {
     this.dessiner();
   }
 
+  /** Ce qui est affiché à droite : un palier ou un défi (même écran, comme SW). */
+  private groupe() {
+    const j = this.joueur;
+    if (this.onglet === 'defis') {
+      const d = DEFIS[this.palier];
+      return { nom: d.nom, titre: `Défi · ${d.nom}`, quetes: d.etapes, recompense: d.recompense, ouvert: true, fini: defiFini(j, d), recu: defiRecu(j, d),
+        recevoir: () => this.faire((k) => recevoirDefi(k, d.id, Date.now()), `Défi ${d.nom} réussi : ${texteContenu(d.recompense)} !`), bloque: '' };
+    }
+    const p = PALIERS[this.palier];
+    return { nom: p.nom, titre: `Récompense d'accomplissement · ${p.nom}`, quetes: p.quetes, recompense: p.coffre, ouvert: palierOuvert(j, p),
+      fini: palierFini(j, p), recu: coffreRecu(j, p),
+      recevoir: () => this.faire((k) => recevoirCoffre(k, p.id, Date.now()), `Palier ${p.nom} accompli : ${texteContenu(p.coffre)} !`),
+      bloque: this.palier ? `Termine le palier ${PALIERS[this.palier - 1].nom} pour ouvrir celui-ci.` : '' };
+  }
+
   /** Place la rangée sur la première quête pas encore reçue, et la choisit. */
   private allerALaSuite() {
-    const p = PALIERS[this.palier], k = Math.max(0, p.quetes.findIndex((q) => !queteRecue(this.joueur, q)));
+    const p = this.groupe(), k = Math.max(0, p.quetes.findIndex((q) => !queteRecue(this.joueur, q)));
     this.choisie = p.quetes[k] ?? null;
     this.decalage = Math.max(0, Math.min(this.maxDecalage(), k * (CL + CE) - CE));
   }
 
-  private maxDecalage() { const n = PALIERS[this.palier].quetes.length; return Math.max(0, n * (CL + CE) - CE - ZL + 20); }
+  private maxDecalage() { const n = this.groupe().quetes.length; return Math.max(0, n * (CL + CE) - CE - ZL + 20); }
 
   private poser(d: number) {
     this.decalage = Math.max(0, Math.min(this.maxDecalage(), d));
@@ -103,41 +119,48 @@ export class CheminScene extends Phaser.Scene {
       if ((ouvert && p.quetes.some((q) => peutRecevoirQuete(j, q))) || (palierFini(j, p) && !coffreRecu(j, p))) this.pastille(240, 106 + i * 54, 1405);
     });
     this.g(texte(this, 34, 300, 'DÉFIS', 12, OR, true, 0, 0.5).setDepth(1401));
-    const bd = bouton(this, 138, 340, 208, 44, 'Défis', this.onglet === 'defis', () => { this.onglet = 'defis'; this.dessiner(); }, 1402);
-    bd.t.setFontSize(16); this.g(bd.fond); this.g(bd.t);
-    if (DEFIS.some((d) => d.etapes.some((q) => peutRecevoirQuete(j, q)) || (defiFini(j, d) && !defiRecu(j, d)))) this.pastille(240, 322, 1405);
+    DEFIS.forEach((d, i) => {
+      const actif = this.onglet === 'defis' && i === this.palier, fait = defiRecu(j, d);
+      const b = bouton(this, 138, 340 + i * 54, 208, 44, `${fait ? '✓ ' : ''}${d.nom}`, actif, () => {
+        this.onglet = 'defis'; this.palier = i; this.allerALaSuite(); this.dessiner();
+      }, 1402);
+      b.t.setFontSize(d.nom.length > 16 ? 14 : 16); this.g(b.fond); this.g(b.t);
+      if (d.etapes.some((q) => peutRecevoirQuete(j, q)) || (defiFini(j, d) && !defiRecu(j, d))) this.pastille(240, 322 + i * 54, 1405);
+    });
     const n = nbRecues(j), tot = nbQuetes();
     this.g(texte(this, 34, 640, `${n} / ${tot} quêtes`, 14, '#ffffff', true, 0, 0.5).setDepth(1401));
     this.g(this.add.rectangle(34, 668, 208, 10, 0x0b1210).setOrigin(0, 0.5).setStrokeStyle(1, 0x4e5e52).setDepth(1401));
     this.g(this.add.rectangle(35, 668, (206 * n) / tot, 8, 0x7fd05a).setOrigin(0, 0.5).setDepth(1402));
 
-    if (this.onglet === 'progression') this.progression(); else this.defis();
+    this.progression();
   }
 
   private progression() {
-    const j = this.joueur, p = PALIERS[this.palier], ouvert = palierOuvert(j, p);
+    const j = this.joueur, p = this.groupe(), ouvert = p.ouvert;
 
     // Récompense d'accomplissement : jauge du palier et son coffre (6A : une pierre parfaite au bout de chaque palier)
     this.g(panneau(this, ZX - 6, 62, ZL + 12, 96));
     const faites = p.quetes.filter((q) => queteRecue(j, q)).length;
-    this.g(texte(this, ZX + 16, 88, `Récompense d'accomplissement · ${p.nom}`, 16, '#ffe9b0', true, 0, 0.5));
+    this.g(texte(this, ZX + 16, 88, p.titre, 16, '#ffe9b0', true, 0, 0.5));
     this.g(this.add.rectangle(ZX + 16, 122, 560, 18, 0x0b1210).setOrigin(0, 0.5).setStrokeStyle(1.5, 0x4e5e52).setDepth(1000));
     if (faites) this.g(this.add.rectangle(ZX + 18, 122, (556 * faites) / p.quetes.length, 14, faites === p.quetes.length ? 0xb9e61c : 0xe3b54c).setOrigin(0, 0.5).setDepth(1001));
     this.g(texte(this, ZX + 296, 122, `${faites} / ${p.quetes.length}`, 12.5, '#ffffff', true, 0.5, 0.5).setDepth(1002));
-    const ic = iconeContenu(p.coffre);
-    if (ic) this.g(this.add.image(ZX + 622, 110, ic).setDisplaySize(58, 58).setDepth(1001).setAlpha(coffreRecu(j, p) ? 0.4 : 1));
-    this.g(texte(this, ZX + 660, 110, texteContenu(p.coffre), 13, '#d9b3ff', true, 0, 0.5).setWordWrapWidth(170));
-    if (palierFini(j, p) && !coffreRecu(j, p)) {
-      const b = boutonOr(this, ZX + ZL - 80, 110, 140, 46, 'Recevoir', () => this.faire((k) => recevoirCoffre(k, p.id, Date.now()), `Palier ${p.nom} accompli : ${texteContenu(p.coffre)} !`));
+    const ic = iconeContenu(p.recompense);
+    if (p.recompense.monstre) { const pm = portrait(this, p.recompense.monstre, ZX + 622, 110, 62, true); this.g(pm.sp); this.g(pm.masque); if (p.recu) pm.sp.setAlpha(0.4); }
+    else if (ic) this.g(this.add.image(ZX + 622, 110, ic).setDisplaySize(58, 58).setDepth(1001).setAlpha(p.recu ? 0.4 : 1));
+    else this.g(texte(this, ZX + 622, 110, '⬢', 40, '#c58cff', true, 0.5, 0.5));
+    this.g(texte(this, ZX + 660, 110, texteContenu(p.recompense), 13, '#d9b3ff', true, 0, 0.5).setWordWrapWidth(170));
+    if (p.fini && !p.recu) {
+      const b = boutonOr(this, ZX + ZL - 80, 110, 140, 46, 'Recevoir', p.recevoir);
       this.g(b.fond); this.g(b.t);
-    } else this.g(texte(this, ZX + ZL - 80, 110, coffreRecu(j, p) ? 'Reçue' : 'Finis tout le palier', 13, coffreRecu(j, p) ? '#7fd05a' : '#93a89b', true, 0.5, 0.5));
+    } else this.g(texte(this, ZX + ZL - 80, 110, p.recu ? 'Reçue' : 'Finis toutes les quêtes', 13, p.recu ? '#7fd05a' : '#93a89b', true, 0.5, 0.5));
 
     // les cartes, à faire glisser
     const masque = this.make.graphics({}, false).fillRect(ZX, CY - 8, ZL, CH + 16);
     const c = this.g(this.add.container(-this.decalage, 0).setDepth(1000).setMask(masque.createGeometryMask()));
     this.rangee = c;
     p.quetes.forEach((q, k) => this.carte(c, q, ZX + 10 + k * (CL + CE), ouvert));
-    if (!ouvert) this.g(texte(this, ZX + ZL / 2, CY + CH / 2, `Termine le palier ${PALIERS[this.palier - 1].nom} pour ouvrir celui-ci.`, 17, '#ffe08a', true, 0.5, 0.5).setBackgroundColor('rgba(8,14,11,0.9)').setPadding(16, 10, 16, 10).setDepth(1100));
+    if (!ouvert) this.g(texte(this, ZX + ZL / 2, CY + CH / 2, p.bloque, 17, '#ffe08a', true, 0.5, 0.5).setBackgroundColor('rgba(8,14,11,0.9)').setPadding(16, 10, 16, 10).setDepth(1100));
     this.g(texte(this, ZX + ZL / 2, CY + CH + 18, '‹  Fais glisser les cartes  ›', 12, '#7d9184', false, 0.5, 0.5));
 
     // Ganymède, en guide en bas (5A)
@@ -156,7 +179,7 @@ export class CheminScene extends Phaser.Scene {
   /** Une carte de quête (comme SW) : numéro, titre, avancement, récompense, bouton ; tampon CLEAR si reçue. */
   private carte(c: Phaser.GameObjects.Container, q: Quete, x: number, ouvert: boolean) {
     const j = this.joueur, recue = queteRecue(j, q), prete = ouvert && peutRecevoirQuete(j, q), a = avancement(j, q.condition), sel = this.choisie === q;
-    const k = PALIERS[this.palier].quetes.indexOf(q);
+    const k = this.groupe().quetes.indexOf(q);
     const o: Phaser.GameObjects.GameObject[] = [];
     const fond = this.add.graphics();
     fond.fillStyle(0x070b09, 0.9).fillRoundedRect(x + 3, CY + 4, CL, CH, 12);
@@ -167,7 +190,7 @@ export class CheminScene extends Phaser.Scene {
     const tc = (s: string, xx: number, y: number, t: number, coul: string, gras = false, ox = 0.5, oy = 0) =>
       o.push(this.add.text(xx, y, s, { fontFamily: POLICE, fontSize: `${t}px`, fontStyle: gras ? '600' : 'normal', color: coul, align: 'center', wordWrap: { width: CL - 28 } })
         .setOrigin(ox, oy).setShadow(0, 1, '#000', 3, false, true));
-    tc(`Quête ${k + 1}`, x + CL / 2, CY + 17, 13, '#93a89b', true, 0.5, 0.5);
+    tc(`${this.onglet === 'defis' ? 'Étape' : 'Quête'} ${k + 1}`, x + CL / 2, CY + 17, 13, '#93a89b', true, 0.5, 0.5);
     tc(q.titre, x + CL / 2, CY + 48, 15.5, recue ? '#8a9488' : ouvert ? '#ffffff' : '#6f7a6c', true);
     // avancement
     const v = Math.min(1, a.fait / a.objectif), jy = CY + 138;
@@ -213,31 +236,6 @@ export class CheminScene extends Phaser.Scene {
   private pastille(x: number, y: number, prof = 1010) {
     this.g(this.add.circle(x, y, 10, 0xe8673f).setStrokeStyle(2, 0xffffff).setDepth(prof));
     this.g(texte(this, x, y, '!', 13, '#ffffff', true, 0.5, 0.5).setDepth(prof + 1));
-  }
-
-  private defis() {
-    const j = this.joueur;
-    DEFIS.forEach((d, i) => {
-      const x = ZX + 40 + (i % 2) * 470, y = 70 + Math.floor(i / 2) * 316;
-      this.g(this.add.rectangle(x, y, 430, 276, 0x16211c).setOrigin(0).setStrokeStyle(1.5, 0x4e5e52).setDepth(1000));
-      this.g(texte(this, x + 16, y + 12, d.nom, 16, '#ffffff', true, 0, 0));
-      this.g(texte(this, x + 16, y + 38, `Au bout : ${texteContenu(d.recompense)}`, 12, '#d9b3ff', false, 0, 0).setWordWrapWidth(300));
-      if (d.recompense.monstre) { const p = portrait(this, d.recompense.monstre, x + 390, y + 34, 50, true); this.g(p.sp); this.g(p.masque); }
-      d.etapes.forEach((q, k) => {
-        const yy = y + 80 + k * 32, recue = queteRecue(j, q), prete = peutRecevoirQuete(j, q);
-        this.g(texte(this, x + 16, yy, `${recue ? '✓' : prete ? '!' : '·'} ${q.titre}`, 13, recue ? '#7fd05a' : prete ? '#ffe08a' : '#c9cfc4', recue || prete, 0, 0.5));
-        this.g(texte(this, x + 280, yy, texteContenu(q.recompense), 11, '#93a89b', false, 0, 0.5));
-        if (prete) {
-          const b = bouton(this, x + 400, yy, 44, 24, '✓', true, () => this.faire((k2) => recevoirQuete(k2, q.id, Date.now()), `Reçu : ${texteContenu(q.recompense)}`));
-          b.t.setFontSize(12); this.g(b.fond); this.g(b.t);
-        }
-      });
-      if (defiRecu(j, d)) this.g(texte(this, x + 215, y + 256, 'Défi terminé !', 14, '#7fd05a', true, 0.5, 0.5));
-      else if (defiFini(j, d)) {
-        const b = bouton(this, x + 215, y + 254, 220, 32, 'Recevoir la récompense', true, () => this.faire((k2) => recevoirDefi(k2, d.id, Date.now()), `Défi ${d.nom} : ${texteContenu(d.recompense)} !`));
-        b.t.setFontSize(13); this.g(b.fond); this.g(b.t);
-      }
-    });
   }
 
   /** 5★ au choix (finir Astrub en Enfer). */

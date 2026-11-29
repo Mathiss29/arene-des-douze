@@ -670,7 +670,7 @@
    "etapes": [
     {
      "id": "dd1",
-     "titre": "Gagne le niveau 1",
+     "titre": "Gagne le niveau 1 des Bouftous",
      "condition": {
       "type": "donjon",
       "donjon": "bouftous",
@@ -680,11 +680,11 @@
       "kamas": 5000
      },
      "ecran": "donjons",
-     "desc": ""
+     "desc": "Le Donjon des Bouftous est ouvert tous les jours. Le niveau 1 est facile : il te fera gagner tes premières runes."
     },
     {
      "id": "dd2",
-     "titre": "Gagne le niveau 3",
+     "titre": "Gagne le niveau 3 des Bouftous",
      "condition": {
       "type": "donjon",
       "donjon": "bouftous",
@@ -694,11 +694,11 @@
       "kamas": 5000
      },
      "ecran": "donjons",
-     "desc": ""
+     "desc": "Les Bouftous tapent plus fort. Monte un peu tes monstres à la Stèle avant d'y retourner."
     },
     {
      "id": "dd3",
-     "titre": "Gagne le niveau 5",
+     "titre": "Gagne le niveau 5 des Bouftous",
      "condition": {
       "type": "donjon",
       "donjon": "bouftous",
@@ -708,11 +708,11 @@
       "pierresAme": 2
      },
      "ecran": "donjons",
-     "desc": ""
+     "desc": "À ce niveau, les runes deviennent intéressantes. Équipe-les sur ton meilleur monstre."
     },
     {
      "id": "dd4",
-     "titre": "Gagne le niveau 7",
+     "titre": "Gagne le niveau 7 des Bouftous",
      "condition": {
       "type": "donjon",
       "donjon": "bouftous",
@@ -722,11 +722,11 @@
       "pierresAme": 3
      },
      "ecran": "donjons",
-     "desc": ""
+     "desc": "Le Chef de Guerre Bouftou ne fait plus de cadeau : pense aux éléments, Feu bat Air, Air bat Eau, Eau bat Feu."
     },
     {
      "id": "dd5",
-     "titre": "Gagne le niveau 10",
+     "titre": "Gagne le niveau 10 des Bouftous",
      "condition": {
       "type": "donjon",
       "donjon": "bouftous",
@@ -736,7 +736,7 @@
       "pierresAme": 5
      },
      "ecran": "donjons",
-     "desc": ""
+     "desc": "Le dernier niveau ! Bats-le et le Chef de Guerre Bouftou rejoindra ton équipe."
     }
    ]
   },
@@ -789,7 +789,7 @@
       "kamas": 5000
      },
      "ecran": "cercle",
-     "desc": ""
+     "desc": "Un monstre a six places de runes. Remplis-les toutes : ouvre « Monstres », l'onglet Runes, puis « Gérer »."
     },
     {
      "id": "dr2",
@@ -803,7 +803,7 @@
       "kamas": 5000
      },
      "ecran": "cercle",
-     "desc": ""
+     "desc": "Améliorer une rune coûte des kamas, mais chaque palier ajoute une sous-stat ou en renforce une."
     },
     {
      "id": "dr3",
@@ -816,7 +816,7 @@
       "kamas": 8000
      },
      "ecran": "cercle",
-     "desc": ""
+     "desc": "À +6, une rune gagne déjà deux améliorations de sous-stats. Choisis une rune dont la stat principale te plaît."
     },
     {
      "id": "dr4",
@@ -829,7 +829,7 @@
       "kamas": 10000
      },
      "ecran": "cercle",
-     "desc": ""
+     "desc": "À +9, on voit vite si une rune vaut le coup. Garde celles qui ont de la Vitesse !"
     },
     {
      "id": "dr5",
@@ -842,7 +842,7 @@
       "kamas": 15000
      },
      "ecran": "cercle",
-     "desc": ""
+     "desc": "À +12, la rune a reçu toutes ses améliorations de sous-stats. Il ne reste plus que +15 pour la stat principale."
     }
    ]
   },
@@ -866,11 +866,11 @@
       "pierresAme": 2
      },
      "ecran": "cercle",
-     "desc": ""
+     "desc": "Dans l'onglet Évoluer de la Stèle, donne des monstres en nourriture jusqu'à remplir la jauge de points."
     },
     {
      "id": "de2",
-     "titre": "… en 3★",
+     "titre": "Fais évoluer un monstre en 3★",
      "condition": {
       "type": "evolue",
       "n": 3
@@ -879,11 +879,11 @@
       "pierresAme": 3
      },
      "ecran": "cercle",
-     "desc": ""
+     "desc": "Plus le monstre a d'étoiles, plus il faut de points de nourriture. Les monstres en double sont parfaits pour ça."
     },
     {
      "id": "de3",
-     "titre": "… en 4★",
+     "titre": "Fais évoluer un monstre en 4★",
      "condition": {
       "type": "evolue",
       "n": 4
@@ -892,11 +892,11 @@
       "pierresAme": 5
      },
      "ecran": "cercle",
-     "desc": ""
+     "desc": "Un 4★, ça se prépare : les stages d'Astrub donnent beaucoup de monstres à donner en nourriture."
     },
     {
      "id": "de4",
-     "titre": "… en 5★",
+     "titre": "Fais évoluer un monstre en 5★",
      "condition": {
       "type": "evolue",
       "n": 5
@@ -905,7 +905,7 @@
       "pierresAme": 5
      },
      "ecran": "cercle",
-     "desc": ""
+     "desc": "Le 5★, c'est le vrai début de l'aventure. Choisis bien ton monstre : il va te suivre longtemps."
     }
    ]
   },
@@ -929,7 +929,7 @@
       "kamas": 3000
      },
      "ecran": "bestiaire",
-     "desc": ""
+     "desc": "Chaque monstre invoqué ou évolué compte dans ta collection. Va voir la Collection pour suivre tes découvertes."
     },
     {
      "id": "dc2",
@@ -942,7 +942,7 @@
       "kamas": 6000
      },
      "ecran": "bestiaire",
-     "desc": ""
+     "desc": "Essaie toutes les pierres : chaque élément cache des monstres différents."
     },
     {
      "id": "dc3",
@@ -955,7 +955,7 @@
       "pierresAme": 5
      },
      "ecran": "bestiaire",
-     "desc": ""
+     "desc": "Les monstres des stages en Difficile et en Enfer sont plus rares : pense à y retourner."
     },
     {
      "id": "dc4",
@@ -968,7 +968,7 @@
       "pierresAme": 10
      },
      "ecran": "bestiaire",
-     "desc": ""
+     "desc": "Quarante monstres ! À ce stade, tu connais l'Arène des Douze mieux que moi."
     }
    ]
   }
