@@ -174,6 +174,8 @@ export function etoiles(scene: Phaser.Scene, x: number, y: number, n: number, ta
 
 /** Couleurs de grade, celles de SW : Commune, Magique, Rare, Héroïque, Légendaire. */
 export const COULEUR_GRADE = [0xb9c4bd, 0x7fd05a, 0x4aa3e6, 0xb47aff, 0xffb23a];
+/** Les pierres Communes sont à peine teintées : le gris de la pierre reste clair (choix de Mathis). */
+const TEINTE_COMMUNE = 0xf4f7f2;
 const sommet = (i: number, r: number): [number, number] => [Math.sin((i * Math.PI) / 3) * r, -Math.cos((i * Math.PI) / 3) * r];
 
 function texturesRunes(scene: Phaser.Scene) {
@@ -221,7 +223,7 @@ export function runeMedaillon(scene: Phaser.Scene, r: { set: string; grade: numb
   }
   if (scene.textures.exists(`rune_forme_${r.emplacement}`) && scene.textures.exists(`rune_set_${r.set}`)) {
     // images de Mathis : la forme dit l'emplacement, la couleur le grade, le symbole le set
-    o.push(scene.add.image(x, y, `rune_forme_${r.emplacement}`).setDisplaySize(t * 0.94, t * 0.94).setTint(COULEUR_GRADE[r.grade]).setDepth(p + 1));
+    o.push(scene.add.image(x, y, `rune_forme_${r.emplacement}`).setDisplaySize(t * 0.94, t * 0.94).setTint(r.grade === 0 ? TEINTE_COMMUNE : COULEUR_GRADE[r.grade]).setDepth(p + 1));
     const s = t * 0.48;
     o.push(scene.add.image(x, y + t * 0.03, `rune_set_${r.set}`).setDisplaySize(s, s).setDepth(p + 3));
   } else {
