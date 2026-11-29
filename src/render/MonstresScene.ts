@@ -290,7 +290,7 @@ export class MonstresScene extends Phaser.Scene {
       parSet.slice(0, lignes * 5).forEach(([s2, n], i) => {
         const x = X + 56 + (i % 5) * 70, y = Y + 376 + Math.floor(i / 5) * 62;
         this.g(this.add.graphics().setDepth(1000).fillStyle(0x161b13).fillRoundedRect(x - 31, y - 26, 62, 56, 7).lineStyle(1.5, 0x4a5a3c).strokeRoundedRect(x - 31, y - 26, 62, 56, 7));
-        if (this.textures.exists('symboles')) this.g(this.add.image(x, y - 6, 'symboles', s2).setDisplaySize(30, 30).setDepth(1001));
+        if (this.textures.exists('rune_set_iop')) this.g(this.add.image(x, y - 6, `rune_set_${s2}`).setDisplaySize(30, 30).setDepth(1001));
         this.g(texte(this, x, y + 20, SETS[s2].nom, 9.5, '#dfe8d6', false, 0.5, 0.5));
         this.g(this.add.circle(x + 24, y - 20, 10, 0xb3261e).setStrokeStyle(1.2, 0xffffff).setDepth(1002)); this.g(texte(this, x + 24, y - 20, String(n), 10, '#ffffff', true, 0.5, 0.5).setDepth(1003));
         this.g(this.add.zone(x, y, 62, 56).setDepth(1012).setInteractive({ useHandCursor: true })).on('pointerdown', () => gerer(s2));

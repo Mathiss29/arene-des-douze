@@ -219,14 +219,16 @@ export class MonstreScene extends Phaser.Scene {
     // set
     const ns = f.sets.size, set1 = [...f.sets][0];
     this.puce(X + 24, 98, 170, 36, ns === 0 ? 'Tous  ▼' : ns === 1 ? `${SETS[set1].nom}  ▼` : `${ns} sets  ▼`, ns > 0, ouvrir('set'), 1001, 15);
-    if (ns === 1 && this.textures.exists('symboles')) this.g(this.add.image(X + 44, 98, 'symboles', set1).setDisplaySize(26, 26).setDepth(1004));
+    if (ns === 1 && this.textures.exists('rune_set_iop')) this.g(this.add.image(X + 44, 98, `rune_set_${set1}`).setDisplaySize(26, 26).setDepth(1004));
     // places en fleur : on allume celles qu'on veut voir (aucune = toutes)
     const cx = X + 109, cy = 172;
     for (let e = 1; e <= 6; e++) {
       const a = ((e - 1) * Math.PI) / 3, x = cx + Math.sin(a) * 34, y = cy - Math.cos(a) * 34, on = f.places.has(e);
       const pts = [0, 1, 2, 3, 4, 5].map((i) => new Phaser.Math.Vector2(x + Math.sin((i * Math.PI) / 3) * 17, y - Math.cos((i * Math.PI) / 3) * 17));
-      this.g(this.add.graphics().setDepth(1001).fillStyle(on ? VERT : 0x2b3026).fillPoints(pts, true).lineStyle(1.5, on ? 0xf0ff9a : 0x10130d).strokePoints(pts, true));
-      this.g(texte(this, x, y, String(e), 14, on ? '#1c2408' : '#c9d6bf', true, 0.5, 0.5).setShadow(0, 0, '#000', 0).setDepth(1002));
+      // la forme de la pierre de cet emplacement (image de Mathis), allumée en vert
+      if (this.textures.exists(`rune_forme_${e}`)) this.g(this.add.image(x, y, `rune_forme_${e}`).setDisplaySize(34, 34).setTint(on ? VERT : 0x4a5244).setDepth(1001));
+      else this.g(this.add.graphics().setDepth(1001).fillStyle(on ? VERT : 0x2b3026).fillPoints(pts, true).lineStyle(1.5, on ? 0xf0ff9a : 0x10130d).strokePoints(pts, true));
+      this.g(texte(this, x, y, String(e), 14, on ? '#1c2408' : '#ffffff', true, 0.5, 0.5).setStroke(on ? '#f0ff9a' : '#10130d', 3).setShadow(0, 0, '#000', 0).setDepth(1002));
       this.g(this.add.zone(x, y, 32, 32).setDepth(1003).setInteractive({ useHandCursor: true })).on('pointerdown', () => {
         if (this.occupe) return;
         if (on) f.places.delete(e); else f.places.add(e);
@@ -310,7 +312,7 @@ export class MonstreScene extends Phaser.Scene {
     const tuile = (i: number, nom: string, n: number, on: boolean, action: () => void, set?: SetRune) => {
       const x = 372 + (i % 4) * 142, y = 160 + Math.floor(i / 4) * 92;
       this.g(this.add.graphics().setDepth(P).fillStyle(on ? 0x2f3a16 : 0x161b13).fillRoundedRect(x, y, 132, 82, 8).lineStyle(on ? 2.5 : 1.5, on ? VERT : 0x4a5a3c).strokeRoundedRect(x, y, 132, 82, 8));
-      if (set && this.textures.exists('symboles')) this.g(this.add.image(x + 66, y + 30, 'symboles', set).setDisplaySize(40, 40).setDepth(P + 1));
+      if (set && this.textures.exists('rune_set_iop')) this.g(this.add.image(x + 66, y + 30, `rune_set_${set}`).setDisplaySize(40, 40).setDepth(P + 1));
       else this.g(texte(this, x + 66, y + 30, `${n}`, 20, '#ffe08a', true, 0.5, 0.5).setDepth(P + 1));
       this.g(texte(this, x + 66, y + 66, nom, 13, on ? '#d8ff5a' : '#ffffff', true, 0.5, 0.5).setDepth(P + 1));
       if (set) { this.g(this.add.circle(x + 116, y + 14, 12, 0xb3261e).setStrokeStyle(1.5, 0xffffff).setDepth(P + 1)); this.g(texte(this, x + 116, y + 14, String(n), 11, '#ffffff', true, 0.5, 0.5).setDepth(P + 2)); }

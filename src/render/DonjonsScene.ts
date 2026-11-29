@@ -76,7 +76,7 @@ export class DonjonsScene extends Phaser.Scene {
         if (n) this.g(this.add.rectangle(137, y + 70, (148 * n) / NB_NIVEAUX, 8, n === NB_NIVEAUX ? 0xb9e61c : 0xe3b54c).setOrigin(0, 0.5).setDepth(1002));
         this.g(texte(this, 296, y + 70, `${n} / ${NB_NIVEAUX}`, 12, '#c9cfc4', true, 0, 0.5));
         // les symboles des sets qui tombent
-        d.sets.forEach((s, k) => this.g(this.add.image(144 + k * 26, y + 46, 'symboles', s).setDisplaySize(22, 22).setDepth(1002)));
+        d.sets.forEach((s, k) => this.g(this.add.image(144 + k * 26, y + 46, `rune_set_${s}`).setDisplaySize(22, 22).setDepth(1002)));
       } else this.g(texte(this, 136, y + 58, d.boss ? `Finis ${nomZone(d.zone)} en Normal` : `Avec ${nomZone(d.zone)}, plus tard`, 12, '#93a89b', false, 0, 0.5).setWordWrapWidth(210));
       const z = this.g(this.add.zone(32, y, 322, 100).setOrigin(0).setDepth(1003).setInteractive({ useHandCursor: true }));
       z.on('pointerdown', () => { this.donjon = d; this.niveau = this.premierLibre(); this.dessiner(); });
@@ -158,7 +158,7 @@ export class DonjonsScene extends Phaser.Scene {
     f(texte(this, fx + 40, fy + 124, `Runes ${rmin === rmax ? rmin : `${rmin} à ${rmax}`}★${n >= 8 ? ', grade Rare ou mieux' : ''}`, 15, '#d9b3ff', true, 0, 0.5).setDepth(P + 2));
     d.sets.forEach((s, k) => {
       const y = fy + 162 + k * 46;
-      f(this.add.image(fx + 62, y, 'symboles', s).setDisplaySize(36, 36).setDepth(P + 2));
+      f(this.add.image(fx + 62, y, `rune_set_${s}`).setDisplaySize(36, 36).setDepth(P + 2));
       f(texte(this, fx + 94, y - 9, `${SETS[s].dieu} · ${SETS[s].nom} (${SETS[s].pieces} pièces)`, 14, '#ffffff', true, 0, 0.5).setDepth(P + 2));
       f(texte(this, fx + 94, y + 11, SETS[s].effet, 12, '#c9cfc4', false, 0, 0.5).setDepth(P + 2));
     });

@@ -347,7 +347,7 @@ export class ZaapScene extends Phaser.Scene {
     const bf = bouton(this, fx + 610, fy + 30, 40, 34, '✕', false, fermer, P + 3); o(bf.fond); o(bf.t);
     const set = setDeZone(z);
     if (set) {
-      if (this.textures.exists('symboles')) o(this.add.image(fx + 60, fy + 92, 'symboles', set).setDisplaySize(48, 48).setDepth(P + 2));
+      if (this.textures.exists('rune_set_iop')) o(this.add.image(fx + 60, fy + 92, `rune_set_${set}`).setDisplaySize(48, 48).setDepth(P + 2));
       o(texte(this, fx + 96, fy + 80, `Rune de la zone : ${SETS[set].dieu} · ${SETS[set].nom} (${SETS[set].pieces} pièces)`, 15, '#ffffff', true, 0, 0.5).setDepth(P + 2));
       o(texte(this, fx + 96, fy + 104, SETS[set].effet, 13, '#d9b3ff', false, 0, 0.5).setDepth(P + 2));
     }

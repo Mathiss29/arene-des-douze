@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { Element } from '../sim/types';
+import { LISTE_SETS as SETS_RUNES } from '../sim/runes';
 import { COULEUR, H, POLICE, W, hex, portrait } from './ui';
 
 /**
@@ -12,6 +13,9 @@ export const VERT = 0xb9e61c;
 export function chargerIdentite(scene: Phaser.Scene) {
   if (!scene.textures.exists('fond_pierre')) scene.load.image('fond_pierre', 'assets/ui/fond_pierre.webp');
   if (!scene.textures.exists('symboles')) scene.load.atlas('symboles', 'assets/ui/symboles.webp', 'assets/ui/symboles.json');
+  // runes (images de Mathis) : une pierre par emplacement, que le jeu colore selon le grade, et un symbole par set
+  for (let k = 1; k <= 6; k++) if (!scene.textures.exists(`rune_forme_${k}`)) scene.load.image(`rune_forme_${k}`, `assets/ui/runes/forme_${k}.webp`);
+  for (const k of SETS_RUNES) if (!scene.textures.exists(`rune_set_${k}`)) scene.load.image(`rune_set_${k}`, `assets/ui/runes/set_${k}.webp`);
 }
 
 /** Dégradé de fond d'un élément (centre, bord). La Lumière est un blanc qui rayonne vers l'or (planche n° 6, A). */
@@ -210,14 +214,22 @@ export function runeMedaillon(scene: Phaser.Scene, r: { set: string; grade: numb
   const p = options.profondeur ?? 1000, o: Phaser.GameObjects.GameObject[] = [], u = t / 224;
   if (options.choisie) o.push(scene.add.circle(x, y, t * 0.52, VERT, 0.3).setStrokeStyle(3, 0xd8ff5a).setDepth(p - 1));
   if (!r) {
-    o.push(scene.add.image(x, y, 'rune_vide').setDisplaySize(t, t).setAlpha(0.85).setDepth(p));
+    if (options.numero && scene.textures.exists(`rune_forme_${options.numero}`)) o.push(scene.add.image(x, y, `rune_forme_${options.numero}`).setDisplaySize(t * 0.94, t * 0.94).setTint(0x3a4234).setAlpha(0.9).setDepth(p));
+    else o.push(scene.add.image(x, y, 'rune_vide').setDisplaySize(t, t).setAlpha(0.85).setDepth(p));
     if (options.numero) o.push(scene.add.text(x, y, String(options.numero), { fontFamily: POLICE, fontSize: `${Math.round(t * 0.3)}px`, fontStyle: '600', color: '#6f7a6c' }).setOrigin(0.5).setDepth(p + 1));
     return o;
   }
-  o.push(scene.add.image(x, y, 'rune_cadre').setDisplaySize(t, t).setDepth(p), scene.add.image(x, y, `rune_coeur_${r.grade}`).setDisplaySize(t, t).setDepth(p + 1));
-  const [fx, fy] = sommet(r.emplacement - 1, 108 * u);
-  o.push(scene.add.image(x + fx, y + fy, 'rune_fleche').setDisplaySize(t * 0.17, t * 0.17).setAngle((r.emplacement - 1) * 60).setDepth(p + 7));
-  if (scene.textures.exists('symboles')) {
+  if (scene.textures.exists(`rune_forme_${r.emplacement}`) && scene.textures.exists(`rune_set_${r.set}`)) {
+    // images de Mathis : la forme dit l'emplacement, la couleur le grade, le symbole le set
+    o.push(scene.add.image(x, y, `rune_forme_${r.emplacement}`).setDisplaySize(t * 0.94, t * 0.94).setTint(COULEUR_GRADE[r.grade]).setDepth(p + 1));
+    const s = t * 0.48;
+    o.push(scene.add.image(x, y + t * 0.03, `rune_set_${r.set}`).setDisplaySize(s, s).setDepth(p + 3));
+  } else {
+    o.push(scene.add.image(x, y, 'rune_cadre').setDisplaySize(t, t).setDepth(p), scene.add.image(x, y, `rune_coeur_${r.grade}`).setDisplaySize(t, t).setDepth(p + 1));
+    const [fx, fy] = sommet(r.emplacement - 1, 108 * u);
+    o.push(scene.add.image(x + fx, y + fy, 'rune_fleche').setDisplaySize(t * 0.17, t * 0.17).setAngle((r.emplacement - 1) * 60).setDepth(p + 7));
+  }
+  if (!scene.textures.exists(`rune_set_${r.set}`) && scene.textures.exists('symboles')) {
     // le symbole tient en entier dans le cœur, centré, sans passer sous les étoiles ni sous la plaque du niveau
     const s = t * 0.44, sy = y + t * 0.02;
     o.push(scene.add.image(x + 1, sy + 2, 'symboles', r.set).setDisplaySize(s, s).setTintFill(0x10130d).setAlpha(0.55).setDepth(p + 2),
