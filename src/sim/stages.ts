@@ -52,6 +52,8 @@ export interface Zone {
   id: string;
   nom: string;
   image: string;
+  /** Bandeau de la fenêtre de la zone : une carte de Dofus 3 rendue en 2x (sinon `image`). */
+  bandeau?: string;
   /** Set de runes de la zone ⚠ (les runes ne sont pas encore là). */
   runes: string;
   stages: string[];

@@ -3,6 +3,7 @@
   "id": "astrub",
   "nom": "Astrub",
   "image": "astrub",
+  "bandeau": "arenes/champs.webp",
   "runes": "Iop",
   "stages": [
    "astrub-1",

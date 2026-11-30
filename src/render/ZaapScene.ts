@@ -21,12 +21,40 @@ import { chargerIdentite } from './identite';
  */
 /** Place des îles sur la carte (centre, largeur), dans l'ordre des zones. */
 const ILES = [[200, 420, 240], [420, 230, 200], [560, 480, 190], [720, 270, 180]] as const;
+/** [nom, image de secours, message, icône de Mathis] */
 const MODES = [
-  ['Donjons', 'frigost', ''],
-  ['Tour des Dimensions', 'incarnam', 'La Tour des Dimensions (100 étages) arrive plus tard.'],
-  ['Kolizéum', 'bastion', 'Le Kolizéum (combats contre les équipes des autres joueurs) arrive plus tard.'],
-  ['Brèche du jour', 'madrestam', 'Une brèche s\'ouvre chaque jour quand toutes les zones sont finies en Normal.'],
+  ['Donjons', 'frigost', '', 'mode_donjons'],
+  ['Tour des Dimensions', 'incarnam', 'La Tour des Dimensions (100 étages) arrive plus tard.', 'mode_tour'],
+  ['Kolizéum', 'bastion', 'Le Kolizéum (combats contre les équipes des autres joueurs) arrive plus tard.', 'mode_kolizeum'],
+  ['Brèche du jour', 'madrestam', 'Une brèche s\'ouvre chaque jour quand toutes les zones sont finies en Normal.', 'mode_breche'],
 ] as const;
+/**
+ * Dessins de Mathis (ChatGPT, maquette « Zaap net : » 1C 2A 3B) déjà dans public/assets/zaap/ :
+ * `ciel` (fond de la carte), `ile_<zone>` (île flottante détourée), `mode_<mode>` (icône détourée).
+ * Ce qui manque garde l'ancienne image (ovale, ciel de l'île, case).
+ */
+const DESSINS = new Set<string>([]);
+
+/**
+ * Découpe une image en ovale dans un canevas, à la résolution maximale du jeu (×3), avec un bord lissé.
+ * Renvoie la clé de la texture (faite une seule fois).
+ */
+function ovale(scene: Phaser.Scene, source: string, w: number, h: number): string {
+  const cle = `${source}_ovale_${w}`;
+  if (scene.textures.exists(cle)) return cle;
+  const r = 3, cw = Math.round(w * r), ch = Math.round(h * r);
+  const tex = scene.textures.createCanvas(cle, cw, ch)!;
+  const ctx = tex.getContext();
+  const src = scene.textures.get(source).getSourceImage() as CanvasImageSource & { width: number; height: number };
+  const k = Math.max(cw / src.width, ch / src.height) * 1.02;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.beginPath();
+  ctx.ellipse(cw / 2, ch / 2, cw / 2 - 1, ch / 2 - 1, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(src, (cw - src.width * k) / 2, (ch - src.height * k) / 2, src.width * k, src.height * k);
+  tex.refresh();
+  return cle;
+}
 
 export class ZaapScene extends Phaser.Scene {
   private joueur!: Joueur;
@@ -53,6 +81,8 @@ export class ZaapScene extends Phaser.Scene {
     if (!this.textures.exists('ile_ciel')) this.load.image('ile_ciel', 'assets/ile/ciel.webp');
     for (const n of ['astrub', 'madrestam', 'bastion', 'frigost', 'incarnam', 'mapItemFight_2', 'mapItemBoss_2', 'mapItemStart', 'lock_big', 'mapSelector'])
       if (!this.textures.exists(`zaap_${n}`)) this.load.image(`zaap_${n}`, `assets/zaap/${n}.webp`);
+    for (const n of DESSINS) if (!this.textures.exists(`zaap_${n}`)) this.load.image(`zaap_${n}`, `assets/zaap/${n}.webp`);
+    for (const z of ZONES) if (z.bandeau && !this.textures.exists(`zaapb_${z.id}`)) this.load.image(`zaapb_${z.id}`, `assets/${z.bandeau}`);
   }
 
   create() {
@@ -119,7 +149,7 @@ export class ZaapScene extends Phaser.Scene {
 
   private carte() {
     const j = this.joueur;
-    const ciel = this.garder(this.add.image(W / 2, H / 2, 'ile_ciel'));
+    const ciel = this.garder(this.add.image(W / 2, H / 2, DESSINS.has('ciel') ? 'zaap_ciel' : 'ile_ciel'));
     ciel.setScale(Math.max(W / ciel.width, H / ciel.height) * 1.05);
 
     // chemin entre les îles
@@ -134,19 +164,31 @@ export class ZaapScene extends Phaser.Scene {
     ZONES.forEach((z, i) => this.ile(z, i));
 
     // autres modes, à droite (verrouillés pour l'instant) ; cachés quand la fenêtre d'une zone est ouverte
-    if (!this.ouverte) MODES.forEach(([nom, img, msg], i) => {
+    if (!this.ouverte) MODES.forEach(([nom, img, msg, icone], i) => {
       const x = W - 86, y = 112 + i * 140, w = 148, h = 124;
       const ouvert = (nom === 'Brèche du jour' && brecheOuverte(j)) || (nom === 'Donjons' && DONJONS.some((d) => donjonOuvert(j, d)));
+      const clic = () => {
+        // Donjons (maquette « Donjons : » 2B) : un seul lieu, la liste des donjons à gauche et leurs niveaux à droite, comme Cairos
+        if (nom === 'Donjons') return ouvert ? this.scene.start('donjons') : this.message(`Les donjons s'ouvrent quand ${nomZone(DONJONS[0].zone)} est fini en Normal.`);
+        this.message(msg);
+      };
+      if (DESSINS.has(icone)) {
+        // icône détourée posée sur la carte, nom en plaque dessous (comme les lieux de la carte du monde de SW)
+        const ic = this.garder(this.add.image(x, y - 6, `zaap_${icone}`).setDepth(10));
+        ic.setScale(118 / Math.max(ic.width, ic.height));
+        if (!ouvert) ic.setTint(0x6a6a6a);
+        this.tweens.add({ targets: ic, y: y - 11, duration: 2000 + i * 250, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.t(x, y + 52, nom, 13, '#ffffff', true, 0.5, 0, 12).setBackgroundColor('rgba(8,14,11,0.9)').setPadding(10, 4, 10, 4);
+        if (!ouvert) this.garder(this.add.image(x, y - 6, 'zaap_lock_big').setDisplaySize(30, 30).setDepth(12));
+        this.garder(this.add.zone(x, y, w, h).setDepth(13).setInteractive({ useHandCursor: true })).on('pointerdown', clic);
+        return;
+      }
       const im = this.garder(this.add.image(x, y, `zaap_${img}`).setDisplaySize(w, h).setDepth(10));
       im.setCrop(im.width * 0.15, 0, im.width * 0.7, im.height);
       im.setDisplaySize(w / 0.7, h);
       if (!ouvert) im.setTint(0x555555);
       const cadre = this.garder(this.add.rectangle(x, y, w, h).setStrokeStyle(2, ouvert ? 0xb08a3a : 0x5d6f52).setDepth(11).setInteractive({ useHandCursor: true }));
-      cadre.on('pointerdown', () => {
-        // Donjons (maquette « Donjons : » 2B) : un seul lieu, la liste des donjons à gauche et leurs niveaux à droite, comme Cairos
-        if (nom === 'Donjons') return ouvert ? this.scene.start('donjons') : this.message(`Les donjons s'ouvrent quand ${nomZone(DONJONS[0].zone)} est fini en Normal.`);
-        this.message(msg);
-      });
+      cadre.on('pointerdown', clic);
       this.garder(this.add.rectangle(x, y + h / 2 - 15, w, 30, 0x080e0b, 0.88).setDepth(11));
       this.t(x, y + h / 2 - 25, nom, 13, '#ffffff', true, 0.5, 0, 12);
       if (!ouvert) this.garder(this.add.image(x, y - 12, 'zaap_lock_big').setDisplaySize(30, 30).setDepth(12));
@@ -175,16 +217,23 @@ export class ZaapScene extends Phaser.Scene {
     const [x, y, w] = ILES[i], h = w * 0.58;
     const ouverte = zoneOuverte(j, z);
     const flot = this.garder(this.add.container(x, y).setDepth(20 + i));
-    // roche sous l'île, puis le dessus (image de la zone dans un ovale)
-    const roche = this.add.graphics();
-    roche.fillStyle(0x6b5538).fillPoints([{ x: -w * 0.42, y: 0 }, { x: w * 0.42, y: 0 }, { x: w * 0.26, y: h * 0.45 }, { x: w * 0.08, y: h * 0.62 }, { x: 0, y: h * 0.9 }, { x: -w * 0.1, y: h * 0.6 }, { x: -w * 0.28, y: h * 0.42 }], true);
-    roche.fillStyle(0x4a3a26).fillPoints([{ x: 0, y: h * 0.1 }, { x: w * 0.3, y: h * 0.12 }, { x: w * 0.08, y: h * 0.62 }, { x: 0, y: h * 0.9 }], true);
-    const im = this.add.image(0, 0, `zaap_${z.image}`);
-    im.setScale(Math.max(w / im.width, h / im.height) * 1.02);
-    const m = this.make.graphics({}, false).fillEllipse(x, y, w, h);
-    im.setMask(m.createGeometryMask());
-    const bord = this.add.graphics().lineStyle(3, 0xfff0be, 0.55).strokeEllipse(0, 0, w, h);
-    flot.add([roche, im, bord]);
+    const dessin = DESSINS.has(`ile_${z.id}`);
+    let im: Phaser.GameObjects.Image;
+    if (dessin) {
+      // île flottante dessinée (détourée) : le dessus à la hauteur de l'ancien ovale, la roche pend dessous
+      im = this.add.image(0, h * 0.22, `zaap_ile_${z.id}`);
+      im.setScale((w * 1.2) / im.width);
+      flot.add(im);
+    } else {
+      // roche sous l'île, puis le dessus (image de la zone dans un ovale)
+      const roche = this.add.graphics();
+      roche.fillStyle(0x6b5538).fillPoints([{ x: -w * 0.42, y: 0 }, { x: w * 0.42, y: 0 }, { x: w * 0.26, y: h * 0.45 }, { x: w * 0.08, y: h * 0.62 }, { x: 0, y: h * 0.9 }, { x: -w * 0.1, y: h * 0.6 }, { x: -w * 0.28, y: h * 0.42 }], true);
+      roche.fillStyle(0x4a3a26).fillPoints([{ x: 0, y: h * 0.1 }, { x: w * 0.3, y: h * 0.12 }, { x: w * 0.08, y: h * 0.62 }, { x: 0, y: h * 0.9 }], true);
+      // dessus de l'île : l'image découpée en ovale dans un canevas (bord lissé, contrairement à un masque)
+      im = this.add.image(0, 0, ovale(this, `zaap_${z.image}`, w, h)).setDisplaySize(w, h);
+      const bord = this.add.graphics().lineStyle(3, 0xfff0be, 0.55).strokeEllipse(0, 0, w, h);
+      flot.add([roche, im, bord]);
+    }
     if (!ouverte) im.setTint(0x6a6a6a);
     // brume sur les zones pas encore découvertes (idée 12)
     if (!ouverte) {
@@ -200,12 +249,14 @@ export class ZaapScene extends Phaser.Scene {
       this.tweens.add({ targets: brume, alpha: 0, scale: 1.6, duration: 1800, ease: 'Cubic.easeOut' });
     }
     // l'île flotte (idée 4)
-    this.calque.push(m);
     this.tweens.add({ targets: flot, y: y - 6, duration: 2200 + i * 300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.tweens.add({ targets: m, y: -6, duration: 2200 + i * 300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     // nom, avancée, runes
     // choisie : entourée de jaune, comme SW
-    if (this.ouverte === z) {
+    if (this.ouverte === z && dessin && im.preFX) {
+      // île dessinée : halo jaune autour de sa silhouette
+      const halo = im.preFX.addGlow(0xffd35a, 6, 0, false, 0.1, 12);
+      this.tweens.add({ targets: halo, outerStrength: 2.5, duration: 600, yoyo: true, repeat: -1 });
+    } else if (this.ouverte === z) {
       const sel = this.add.graphics().lineStyle(5, 0xffd35a, 1).strokeEllipse(0, 0, w + 14, h + 14);
       flot.add(sel);
       this.tweens.add({ targets: sel, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
@@ -259,7 +310,7 @@ export class ZaapScene extends Phaser.Scene {
     const fx = 744, fy = 62, fl = W - fx - 14, fh = H - fy - 12, P = 900;
     this.garder(this.add.rectangle(fx, fy, fl, fh, 0x0a100d, 0.96).setOrigin(0).setStrokeStyle(2, 0xb08a3a).setDepth(P).setInteractive());
     // image de la zone en bandeau
-    const im = this.garder(this.add.image(fx + fl / 2, fy + 46, `zaap_${z.image}`).setDepth(P + 1));
+    const im = this.garder(this.add.image(fx + fl / 2, fy + 46, z.bandeau && this.textures.exists(`zaapb_${z.id}`) ? `zaapb_${z.id}` : `zaap_${z.image}`).setDepth(P + 1));
     im.setScale(Math.max((fl - 4) / im.width, 88 / im.height));
     im.setCrop((im.width - (fl - 4) / im.scaleX) / 2, (im.height - 88 / im.scaleY) / 2, (fl - 4) / im.scaleX, 88 / im.scaleY);
     this.garder(this.add.rectangle(fx + 2, fy + 2, fl - 4, 88, 0x000000, 0.35).setOrigin(0).setDepth(P + 1));
