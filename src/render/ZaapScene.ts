@@ -33,7 +33,7 @@ const MODES = [
  * `ciel` (fond de la carte), `ile_<zone>` (île flottante détourée), `mode_<mode>` (icône détourée).
  * Ce qui manque garde l'ancienne image (ovale, ciel de l'île, case).
  */
-const DESSINS = new Set<string>([]);
+const DESSINS = new Set<string>(['ciel', 'ile_astrub', 'ile_madrestam', 'ile_bastion', 'ile_frigost', 'mode_donjons', 'mode_tour', 'mode_kolizeum', 'mode_breche']);
 
 /**
  * Découpe une image en ovale dans un canevas, à la résolution maximale du jeu (×3), avec un bord lissé.
@@ -174,12 +174,12 @@ export class ZaapScene extends Phaser.Scene {
       };
       if (DESSINS.has(icone)) {
         // icône détourée posée sur la carte, nom en plaque dessous (comme les lieux de la carte du monde de SW)
-        const ic = this.garder(this.add.image(x, y - 6, `zaap_${icone}`).setDepth(10));
-        ic.setScale(118 / Math.max(ic.width, ic.height));
+        const yi = y + 6, ic = this.garder(this.add.image(x, yi, `zaap_${icone}`).setDepth(10));
+        ic.setScale(Math.min(112 / ic.width, 100 / ic.height));
         if (!ouvert) ic.setTint(0x6a6a6a);
-        this.tweens.add({ targets: ic, y: y - 11, duration: 2000 + i * 250, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        this.t(x, y + 52, nom, 13, '#ffffff', true, 0.5, 0, 12).setBackgroundColor('rgba(8,14,11,0.9)').setPadding(10, 4, 10, 4);
-        if (!ouvert) this.garder(this.add.image(x, y - 6, 'zaap_lock_big').setDisplaySize(30, 30).setDepth(12));
+        this.tweens.add({ targets: ic, y: yi - 4, duration: 2000 + i * 250, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.t(x, yi + 46, nom, 13, '#ffffff', true, 0.5, 0, 12).setBackgroundColor('rgba(8,14,11,0.9)').setPadding(10, 4, 10, 4);
+        if (!ouvert) this.garder(this.add.image(x, yi, 'zaap_lock_big').setDisplaySize(30, 30).setDepth(12));
         this.garder(this.add.zone(x, y, w, h).setDepth(13).setInteractive({ useHandCursor: true })).on('pointerdown', clic);
         return;
       }
@@ -220,9 +220,10 @@ export class ZaapScene extends Phaser.Scene {
     const dessin = DESSINS.has(`ile_${z.id}`);
     let im: Phaser.GameObjects.Image;
     if (dessin) {
-      // île flottante dessinée (détourée) : le dessus à la hauteur de l'ancien ovale, la roche pend dessous
-      im = this.add.image(0, h * 0.22, `zaap_ile_${z.id}`);
-      im.setScale((w * 1.2) / im.width);
+      // île flottante dessinée (détourée), posée au-dessus de son nom
+      im = this.add.image(0, 0, `zaap_ile_${z.id}`);
+      im.setScale(Math.min((w * 1.2) / im.width, (w * 0.9) / im.height));
+      im.y = h / 2 + 50 - im.displayHeight / 2; // la pointe de la roche passe sous le nom
       flot.add(im);
     } else {
       // roche sous l'île, puis le dessus (image de la zone dans un ovale)
