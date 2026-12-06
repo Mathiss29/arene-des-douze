@@ -9,7 +9,7 @@ import { placesLibres } from './invocation';
 import { avecRunes, runesEnnemies, setsActifs, SETS, type EtoilesRune, type SetRune } from './runes';
 import { donnerRune } from './inventaire';
 import { ajouterPierres } from './invocation';
-import { DONJONS, lireCle, NIVEAUX, recompensesDonjon, tirerButinDonjon, vaguesDonjon, type ButinDonjon } from './donjons';
+import { DONJONS, lireCle, niveauOuvert, NIVEAUX, recompensesDonjon, tirerButinDonjon, vaguesDonjon, type ButinDonjon } from './donjons';
 import { NIVEAU_MAX, type Etoiles } from './progression';
 import { Rng } from './rng';
 import type { MonstreCombat } from './types';
@@ -106,6 +106,22 @@ export function zoneOuverte(j: Joueur, z: Zone): boolean {
 export const difficulteOuverte = (j: Joueur, z: Zone, dif: number) => zoneOuverte(j, z) && (dif === 0 || zoneFinie(j, z, dif - 1));
 export const stageOuvert = (j: Joueur, z: Zone, n: number, dif: number) => difficulteOuverte(j, z, dif) && (n === 0 || fini(j, z.stages[n - 1], dif));
 export const stagesFinis = (j: Joueur, z: Zone, dif: number) => z.stages.filter((s) => fini(j, s, dif)).length;
+
+/**
+ * Le stage (ou niveau de donjon) de cette clé peut-il être joué maintenant ? Faux pour une clé inconnue,
+ * une zone ou un donjon pas encore faits (sans stages ou sans boss), ou un stage pas encore débloqué.
+ * Vérifié au lancement de chaque combat (normal ou à répétition), quel que soit l'écran qui le demande.
+ */
+export function stageAccessible(j: Joueur, cle: string): boolean {
+  const dj = lireCle(cle);
+  if (dj) return niveauOuvert(j, dj.donjon, dj.n);
+  if (cle.startsWith('donjon:')) return false;
+  const [id, d] = cle.split('@');
+  const dif = d === undefined ? 0 : Number(d);
+  if (!Number.isInteger(dif) || dif < 0 || dif > 2 || (d !== undefined && d !== String(dif))) return false;
+  const z = ZONES.find((x) => x.stages.includes(id));
+  return !!z && BASES.some((b) => b.id === id) && stageOuvert(j, z, z.stages.indexOf(id), dif);
+}
 
 /** Le prochain stage pas encore gagné (bouton « Continuer »), ou null si tout est fini. */
 export function prochainStage(j: Joueur): string | null {

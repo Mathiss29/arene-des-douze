@@ -12,8 +12,6 @@ import { DonjonsScene } from './render/DonjonsScene';
 import { CheminScene } from './render/CheminScene';
 import { BestiaireScene } from './render/BestiaireScene';
 import { VitrineScene } from './render/VitrineScene';
-import { MaquetteEveils } from './render/maquettes/MaquetteEveils';
-import { MaquetteEcrans } from './render/maquettes/MaquetteEcrans';
 import { camerasNettes, facteurNettete, textesNets } from './render/nettete';
 import { OptionsScene } from './render/OptionsScene';
 import { MonstresScene } from './render/MonstresScene';
@@ -31,8 +29,12 @@ console.error = (...a: unknown[]) => { noterErreur(a.map(String).join(' ')); err
 await Promise.all(['400 16px Fredoka', '600 16px Fredoka', '400 16px Lexend', '600 16px Lexend', '16px Rowdies'].map((f) => document.fonts.load(f).catch(() => undefined)));
 
 // #vitrine : vitrine des planches ; #maquette-<nom> : maquette jouable avec son panneau de questions ; sinon l'île d'Incarnam
-const MAQUETTES: Record<string, typeof Phaser.Scene> = { '#maquette-eveils': MaquetteEveils, '#maquette-ecrans': MaquetteEcrans };
-const maquette = MAQUETTES[location.hash];
+// (chargées seulement quand on les demande : les joueurs ne téléchargent pas les maquettes)
+const MAQUETTES: Record<string, () => Promise<typeof Phaser.Scene>> = {
+  '#maquette-eveils': () => import('./render/maquettes/MaquetteEveils').then((m) => m.MaquetteEveils),
+  '#maquette-ecrans': () => import('./render/maquettes/MaquetteEcrans').then((m) => m.MaquetteEcrans),
+};
+const maquette = await MAQUETTES[location.hash]?.();
 if (maquette) document.getElementById('jeu')!.style.width = 'calc(100% - min(380px, 42vw))';
 const scenes = maquette ? [maquette] : location.hash === '#vitrine' ? [VitrineScene, IleScene, ZaapScene, InvocationScene, MissionsScene, PreparationScene, CombatScene, CercleScene] : [IleScene, ZaapScene, InvocationScene, MissionsScene, ReceptionScene, MonstreScene, DonjonsScene, CheminScene, BestiaireScene, OptionsScene, MonstresScene, PreparationScene, CombatScene, CercleScene, VitrineScene, RepetitionScene];
 

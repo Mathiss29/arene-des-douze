@@ -9,7 +9,7 @@ import { fiche } from './fiches';
 import { memeFamille, monterCompetences } from './competences';
 import { ELEMENTS } from './types';
 import type { Cadeau } from './reception';
-import type { Rune } from './runes';
+import { NOM_STAT_RUNE, SETS, type Rune } from './runes';
 
 /** Version de la sauvegarde : une version plus ancienne est lue et complétée (les champs ajoutés depuis sont facultatifs). */
 export const VERSION_SAUVEGARDE = 2;
@@ -250,6 +250,17 @@ export function evoluer(j0: Joueur, uid: number, nourriture: number[], rng?: Rng
   return sacrifier({ ...j, kamas: j.kamas - cout, monstres: restants }, nourriture, uid);
 }
 
+/** Une rune abîmée (set ou stat inconnus, valeurs hors limites) ferait planter les écrans de runes : elle n'est pas relue. */
+function runeLisible(r: Rune): boolean {
+  const stat = (x: unknown) => typeof x === 'string' && x in NOM_STAT_RUNE;
+  return !!r && Number.isInteger(r.uid) && typeof r.set === 'string' && r.set in SETS
+    && Number.isInteger(r.emplacement) && r.emplacement >= 1 && r.emplacement <= 6
+    && Number.isInteger(r.etoiles) && r.etoiles >= 1 && r.etoiles <= 6
+    && Number.isInteger(r.grade) && r.grade >= 0 && r.grade <= 4
+    && Number.isInteger(r.niveau) && r.niveau >= 0 && r.niveau <= 15 && stat(r.principale)
+    && Array.isArray(r.sous) && r.sous.length <= 4 && r.sous.every((x) => x && stat(x.stat) && Number.isFinite(x.valeur));
+}
+
 /** Relit une sauvegarde : renvoie un joueur valide, ou null si elle est illisible (on repart alors d'un joueur neuf). */
 export function lireSauvegarde(brut: unknown): Joueur | null {
   if (!brut || typeof brut !== 'object') return null;
@@ -295,7 +306,7 @@ export function lireSauvegarde(brut: unknown): Joueur | null {
     ...(Array.isArray(j.reception) ? { reception: j.reception.filter((c) => c && typeof c.id === 'string' && typeof c.titre === 'string' && c.contenu && typeof c.contenu === 'object' && Number.isFinite(c.arrive))
       .map((c): Cadeau => ({ id: c.id, titre: c.titre, contenu: c.contenu, arrive: c.arrive, ...(Number.isFinite(c.expire) ? { expire: c.expire } : {}), ...(c.vu ? { vu: true } : {}) })) } : {}),
     ...(Array.isArray(j.cadeauxDonnes) ? { cadeauxDonnes: j.cadeauxDonnes.filter((s) => typeof s === 'string') } : {}),
-    ...(Array.isArray(j.runes) ? { runes: j.runes.filter((r) => r && Number.isInteger(r.uid) && typeof r.set === 'string' && Array.isArray(r.sous))
+    ...(Array.isArray(j.runes) ? { runes: j.runes.filter(runeLisible)
       .map((r) => (r.porteur !== undefined && !uids.has(r.porteur) ? { ...r, porteur: undefined } : r)) } : {}),
     ...(j.compteurs && typeof j.compteurs === 'object' ? { compteurs: Object.fromEntries(Object.entries(j.compteurs).filter(([, n]) => Number.isFinite(n) && n > 0)) } : {}),
     ...(Array.isArray(j.chemin) ? { chemin: j.chemin.filter((s) => typeof s === 'string') } : {}),
