@@ -10,7 +10,7 @@ import { fiche, monstreCombat } from '../sim/fiches';
 import { noterMission } from '../sim/missions';
 import { LOOKS } from './looks';
 import { creerAnimations } from './animations';
-import { IMAGE_CERCLE, creerCercle, type Cercle } from './cercleInvocation';
+import { chargerCercle, creerCercle, type Cercle } from './cercleInvocation';
 import { DORE, STYLES, VIOLET, jouerInvocation, lumiere, momentLegendaire, type Invocation, type StyleInvocation } from './effetsInvocation';
 import { COULEUR, H, NOM_ELEMENT, NOM_TYPE, OR, POLICE, W, bouton, chargerUi, fmt, hex, monstreEnPied, poseNette, panneau, texte, texteLeader, plaqueRessource } from './ui';
 
@@ -46,7 +46,7 @@ export class InvocationScene extends Phaser.Scene {
   preload() {
     chargerUi(this, []);
     chargerIdentite(this);
-    if (IMAGE_CERCLE && !this.textures.exists('cercle:image')) this.load.image('cercle:image', 'assets/ui/invocation/cercle.webp');
+    chargerCercle(this);
   }
 
   create() {

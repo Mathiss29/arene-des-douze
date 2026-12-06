@@ -10,8 +10,20 @@ import { VERT } from './identite';
  * cuvette centrale qui luit.
  */
 
-/** Image de Mathis pour la dalle (2B) : passer à true une fois le fichier ajouté au dépôt. */
-export const IMAGE_CERCLE = false;
+/**
+ * Image de Mathis pour la dalle (2B), `public/assets/ui/invocation/cercle.webp`, avec la lueur de ses sillons
+ * (`cercle_sillons.webp` : les creux sombres de l'image, hors logements et cuvette, faits hors dépôt).
+ */
+export const IMAGE_CERCLE = true;
+/** Centres des douze logements de l'image (en fraction du rayon ; le dessin n'est pas parfaitement régulier). */
+const LOGEMENTS_IMAGE: [number, number][] = [[0.0024, -0.7471], [0.384, -0.6421], [0.6549, -0.3666], [0.7521, -0.0061], [0.6582, 0.3488], [0.3854, 0.6151], [0.0012, 0.7202], [-0.3852, 0.6142], [-0.6523, 0.3478], [-0.7517, -0.0093], [-0.6532, -0.369], [-0.3812, -0.6471]];
+
+/** Charge l'image de la dalle (à appeler dans `preload`). */
+export function chargerCercle(scene: Phaser.Scene) {
+  if (!IMAGE_CERCLE) return;
+  if (!scene.textures.exists('cercle:image')) scene.load.image('cercle:image', 'assets/ui/invocation/cercle.webp');
+  if (!scene.textures.exists('cercle:image_sillons')) scene.load.image('cercle:image_sillons', 'assets/ui/invocation/cercle_sillons.webp');
+}
 
 /** Les Douze, dans l'ordre du cadran (symboles des classes de Dofus 3, atlas `symboles`). */
 const DOUZE = ['feca', 'osamodas', 'enutrof', 'sram', 'xelor', 'ecaflip', 'eniripsa', 'iop', 'cra', 'sadida', 'sacrieur', 'pandawa'];
@@ -161,19 +173,22 @@ export function creerCercle(scene: Phaser.Scene, x: number, y: number, rayon: nu
   const d = rayon * 2;
   // ombre portée sous la dalle
   scene.add.image(x, y + rayon * 0.06, 'cercle:doux').setTint(0x000000).setDisplaySize(d * 1.18, d * 1.1).setAlpha(0.75).setDepth(6);
-  const fond = IMAGE_CERCLE && scene.textures.exists('cercle:image') ? 'cercle:image' : 'cercle:pierre';
-  scene.add.image(x, y, fond).setDisplaySize(d, d).setDepth(6.1);
+  const image = IMAGE_CERCLE && scene.textures.exists('cercle:image') && scene.textures.exists('cercle:image_sillons');
+  scene.add.image(x, y, image ? 'cercle:image' : 'cercle:pierre').setDisplaySize(d, d).setDepth(6.1);
   const ADD = Phaser.BlendModes.ADD;
-  const lueurSillons = scene.add.image(x, y, 'cercle:sillons').setDisplaySize(d, d).setBlendMode(ADD).setDepth(6.3);
-  const runes = scene.add.image(x, y, 'cercle:runes').setDisplaySize(d, d).setBlendMode(ADD).setDepth(6.3);
+  const lueurSillons = scene.add.image(x, y, image ? 'cercle:image_sillons' : 'cercle:sillons').setDisplaySize(d, d).setBlendMode(ADD).setDepth(6.3);
+  // l'image a ses propres runes gravées (elles s'allument avec les sillons) : l'anneau qui tourne ne sert qu'au dessin du jeu
+  const runes = scene.add.image(x, y, 'cercle:runes').setDisplaySize(d, d).setBlendMode(ADD).setDepth(6.3).setVisible(!image);
   const cuvette = scene.add.image(x, y, 'cercle:doux').setDisplaySize(rayon * 0.9, rayon * 0.9).setBlendMode(ADD).setDepth(6.2);
-  const tg = rayon * 0.12;
+  const tg = rayon * (image ? 0.15 : 0.12);
   const glyphes = DOUZE.map((cle, i) => {
-    const a = (i / 12) * Math.PI * 2 - Math.PI / 2, gx = x + Math.cos(a) * rayon * R_GLYPHES, gy = y + Math.sin(a) * rayon * R_GLYPHES;
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    const [ux, uy] = image ? LOGEMENTS_IMAGE[i] : [Math.cos(a) * R_GLYPHES, Math.sin(a) * R_GLYPHES];
+    const gx = x + ux * rayon, gy = y + uy * rayon;
     const ok = scene.textures.exists('symboles') && scene.textures.get('symboles').has(cle);
-    const creux = ok ? scene.add.image(gx, gy, 'symboles', cle).setDisplaySize(tg, tg).setTintFill(0x0b0d0a).setAlpha(0.85).setDepth(6.2) : null;
+    const creux = ok ? scene.add.image(gx, gy, 'symboles', cle).setDisplaySize(tg, tg).setTintFill(image ? 0x1a1e17 : 0x0b0d0a).setAlpha(0.85).setDepth(6.2) : null;
     const halo = scene.add.image(gx, gy, 'cercle:doux').setDisplaySize(tg * 2.6, tg * 2.6).setBlendMode(ADD).setAlpha(0).setDepth(6.4);
-    const lueur = ok ? scene.add.image(gx, gy, 'symboles', cle).setDisplaySize(tg, tg).setBlendMode(ADD).setAlpha(0.3).setDepth(6.5) : null;
+    const lueur = ok ? scene.add.image(gx, gy, 'symboles', cle).setDisplaySize(tg, tg).setBlendMode(ADD).setAlpha(0.18).setDepth(6.5) : null;
     return { creux, halo, lueur, x: gx, y: gy, allume: false };
   });
 
@@ -204,7 +219,7 @@ export function creerCercle(scene: Phaser.Scene, x: number, y: number, rayon: nu
         if (g.lueur) { g.lueur.setAlpha(1).setDisplaySize(tg * 1.5, tg * 1.5); scene.tweens.add({ targets: g.lueur, displayWidth: tg, displayHeight: tg, duration: 300, ease: 'Back.easeOut' }); }
       } else {
         scene.tweens.add({ targets: g.halo, alpha: 0, duration: 400 });
-        if (g.lueur) scene.tweens.add({ targets: g.lueur, alpha: 0.3, duration: 400 });
+        if (g.lueur) scene.tweens.add({ targets: g.lueur, alpha: 0.18, duration: 400 });
       }
     },
     eteindreGlyphes() { glyphes.forEach((_, i) => c.glyphe(i, false)); },
