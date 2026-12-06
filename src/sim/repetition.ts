@@ -18,7 +18,7 @@ import { Combat } from './combat';
 import { choisirAction } from './ia';
 import { changerEnergie, energie } from './energie';
 import { noterMission } from './missions';
-import { appliquerVictoire, equipeJoueur, stage, tirerButin, vaguesEnnemies, type Stage } from './stages';
+import { appliquerVictoire, equipeJoueur, stage, stageAccessible, tirerButin, vaguesEnnemies, type Stage } from './stages';
 import { lireCle } from './donjons';
 import type { Joueur } from './joueur';
 
@@ -69,6 +69,7 @@ export function lancerRepetition(j: Joueur, cle: string, total: number, graine: 
   if (repetitionActive(j)) throw new Error('Des combats à répétition sont déjà en cours');
   if (exploration(j)?.cle === cle && maintenant < exploration(j)!.fin) throw new Error('Ce niveau est déjà en exploration');
   if (!j.equipe.length) throw new Error('Choisis au moins un monstre');
+  if (!stageAccessible(j, cle)) throw new Error('Ce combat n\'est pas encore ouvert');
   const s = stage(cle);
   if (energie(j, maintenant) < s.cout) throw new Error(`Pas assez d'énergie : il en faut ${s.cout}`);
   const r: Repetition = {

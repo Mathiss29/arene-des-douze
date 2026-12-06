@@ -29,7 +29,11 @@ Le GDD est dans `docs/GDD.md` ; la feuille de route de l'alpha dans `docs/ALPHA.
   « Gérer » les runes d'un monstre, disposé comme SW (`MonstreScene` : Avant / Après et « Appliquer » à gauche, filtres set / places en fleur / stat principale / deux sous-stats en haut, inventaire en grille avec tri en bas, fiche de rune en fenêtre ; `runes.ts`, `inventaire.ts`) ; la roue est dans l'onglet Runes de l'écran Monstres, donjons façon Cairos (`DonjonsScene` : liste à gauche, 10 niveaux du plus haut au plus bas avec boss, CLEARED et « GO » + énergie, fenêtre « Infos » du butin ; `donjons.ts`, `src/data/donjons.json`),
   Chemin de l'invocateur façon Summoner's Way (`CheminScene` : paliers à gauche, récompense d'accomplissement en tête, cartes à faire glisser avec tampon CLEAR, Ganymède en guide en bas ; chaque défi s'affiche comme un palier ; `chemin.ts`, quêtes dans `src/data/quetes.json`), collection de monstres façon SW (`BestiaireScene` : un élément à la fois par cinq gemmes, huit colonnes, monstres jamais eus éteints, « Chercher »), options (`OptionsScene`).
   Combats à répétition et combat d'exploration façon SW : `src/sim/repetition.ts` (combats simulés d'un coup, qui « durent » un temps et tombent en arrière-plan ; `charger()` rattrape le temps passé), fenêtre `RepetitionScene` lancée par-dessus l'île (boutons « Combats à rép. » et « Exploration » en bas) ; dans la préparation, case « Combats à rép. ×30 ». Énergie maximale : 500.
-  Test de fumée de tous les écrans : `npm run fumee` (Chrome sans tête, lancé aussi avant chaque mise en ligne).
+  Test de fumée : `npm run fumee` (Chrome sans tête, lancé aussi avant chaque mise en ligne) : parcours d'un nouveau joueur joué au clic
+  (Combattre, ×3, Auto jusqu'à la victoire, invocation, rune, rechargement de la page, export/import), puis chaque écran, le tout sur PC (1280 × 720)
+  puis sur téléphone en paysage (844 × 390, tactile) ; `CAPTURES=dossier` enregistre une capture de chaque écran ; `CHROME=chemin` choisit le navigateur.
+  Parcours sans écran (stages d'Astrub gagnés en auto avec l'équipe de départ) : `tests/parcours.test.ts`.
+  Tout combat passe par `stageAccessible()` (`stages.ts`) au lancement : zones sans stages et donjons sans boss restent fermés (`tests/verrous.test.ts`).
   Mine de kamas : `src/sim/mine.ts` (le temps est passé en argument). Particules officielles : `src/render/particules.ts` (repris de Diablofus).
   Écran « Monstres » façon SW (`MonstresScene`, clé `monstres` : grille ou vue détail animée, onglets Info / Sorts / Runes / Éveil), ouvert par la plaque « Monstres » de l'île.
   DA « Pierre et émeraude » (à étendre à tout le jeu, l'écran Monstres est le modèle) : `src/render/identite.ts` (`decorVivant()` : fond de pierre, rayons, brume, lucioles de la couleur de l'élément ;
@@ -41,7 +45,8 @@ Le GDD est dans `docs/GDD.md` ; la feuille de route de l'alpha dans `docs/ALPHA.
   Outils d'interface partagés (boutons, portraits, panneaux) : `src/render/ui.ts`. Paysage uniquement : monde de 1280 × 720,
   dessiné à la taille réelle de l'écran (`src/render/nettete.ts` : canevas ×K, caméras zoomées ×K, textes en résolution K).
   Débogage dans la console : `window.game.scene.getScene('combat')`.
-- État du joueur : `src/sim/joueur.ts` (pur) ; sauvegarde locale sous la clé `arene-des-douze:joueur` (`src/render/sauvegarde.ts`).
+- État du joueur : `src/sim/joueur.ts` (pur) ; sauvegarde locale sous la clé `arene-des-douze:joueur` (`src/render/sauvegarde.ts` ; une sauvegarde illisible est mise de côté sous `…:illisible:<date>`, jamais écrasée ;
+  `lireSauvegarde()` retire les morceaux abîmés, runes comprises ; tests avec une vraie partie de la version 1 dans `tests/sauvegarde.test.ts`).
   Zones, stages, difficultés et butin : `src/data/zones.json`, `src/data/stages.json`, `src/sim/stages.ts` (clé « astrub-3@1 » = stage 3 en Difficile) ;
   énergie : `src/sim/energie.ts`. Pour repartir de zéro : `localStorage.removeItem('arene-des-douze:joueur')`.
 - Niveaux de compétence : `src/sim/competences.ts` (gains par niveau déduits de la forme du sort, `sortsDe()` pour le combat ; la nourriture de la même famille monte un sort au hasard).
@@ -62,4 +67,5 @@ Le GDD est dans `docs/GDD.md` ; la feuille de route de l'alpha dans `docs/ALPHA.
 - Effets maison (`src/render/effets.ts`, choix de Mathis : plus beaux que les effets officiels) : particules et halos générés par le jeu,
   une matière par élément (braises, bulles, feuilles, rayons dorés, fumée), cercle runique, halo, moment de l'éveil.
 - Effets officiels de Dofus 3 (`src/render/fx.ts`, gardés pour plus tard) : atlas dans `public/assets/fx`, images sur le R2 (`fx/fx_<id>.webp`), définitions dans `src/data/fx.json`.
+- Build : Phaser dans son propre fichier (`vite.config.ts`, gardé en cache d'une mise en ligne à l'autre), maquettes chargées seulement à la demande.
 - Le site est publié sur GitHub Pages (`.github/workflows/deploiement.yml`), seule origine autorisée en CORS par le R2 avec diablofus.com.

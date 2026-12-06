@@ -285,7 +285,7 @@ Kamas (le mana de SW), Énergie, Pierres d'âme, Ogrines (les cristaux de SW, ga
   par un chemin, autres modes à droite (Donjons, Tour, Kolizéum, Brèche), liste des 7 stages à droite de l'image de la zone,
   onglets de difficulté, énergie, aperçu (ennemis, butin) avant « Préparer l'équipe », récompense de zone, combat répété (plus tard).
   ✓ La difficulté suivante s'ouvre quand la zone est finie ; la zone suivante quand la précédente est finie en Normal.
-  ✓ Énergie : +1 toutes les 5 minutes, payée au départ du combat. ✓ Coûts 3 / 4 / 5 (Normal / Difficile / Enfer, lus dans SW 9.3.9). ⚠ Max 60 (SW : 500 au niveau 100, selon le niveau d'invocateur ; dépassable).
+  ✓ Énergie : +1 toutes les 5 minutes, payée au départ du combat. ✓ Coûts 3 / 4 / 5 (Normal / Difficile / Enfer, lus dans SW 9.3.9). Max 500 (choix de Mathis, voir plus haut ; SW : 500 au niveau 100, selon le niveau d'invocateur ; dépassable par les récompenses).
   ✓ Ennemis dans SW (Garen, stage 1) : Normal 1★ niv. 1 ; Difficile 2-3★ niv. 16, un monstre de plus ; Enfer 3-5★ niv. 40.
   ✓ Récompense de zone aussi en Difficile (Garen 7 Difficile : 5 Rois angemon niv. 15 + 1 000 000 de mana).
   ✓ Les stages donnent parfois un monstre (SW : ~1 à 3 %) et de l'énergie ; ⚠ nos taux : 3 % et 25 % (1 à 3).

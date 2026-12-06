@@ -71,7 +71,8 @@ export class ZaapScene extends Phaser.Scene {
   init(data: { zone?: string; dif?: number; stage?: number }) {
     this.joueur = charger();
     this.zone = ZONES.find((z) => z.id === data?.zone) ?? ZONES[0];
-    this.ouverte = data?.zone ? this.zone : null;
+    // une zone fermée (pas encore faite, ou pas encore débloquée) n'ouvre pas sa fenêtre, même demandée directement
+    this.ouverte = data?.zone && zoneOuverte(this.joueur, this.zone) ? this.zone : null;
     this.dif = data?.dif ?? 0;
   }
 

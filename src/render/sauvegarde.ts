@@ -14,7 +14,9 @@ export function charger(): Joueur {
   try {
     const brut = localStorage.getItem(CLE);
     if (brut) {
-      const j = lireSauvegarde(JSON.parse(brut));
+      let lu: unknown = null;
+      try { lu = JSON.parse(brut); } catch { /* JSON abîmé : mis de côté juste en dessous */ }
+      const j = lireSauvegarde(lu);
       // les combats à répétition tournent en arrière-plan : chaque écran rattrape le temps passé en se chargeant
       if (j) {
         const k = avancerRepetition(j, Date.now());
@@ -43,7 +45,11 @@ export function sauver(j: Joueur): void {
 /** Code de sauvegarde à copier (base64 du JSON). */
 export function exporter(j: Joueur): string {
   const texte = JSON.stringify(j);
-  return 'AD1:' + btoa(String.fromCharCode(...new TextEncoder().encode(texte)));
+  // par morceaux : une grosse partie dépasserait le nombre d'arguments permis à String.fromCharCode
+  const octets = new TextEncoder().encode(texte);
+  let bin = '';
+  for (let i = 0; i < octets.length; i += 0x8000) bin += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+  return 'AD1:' + btoa(bin);
 }
 
 /** Lit un code de sauvegarde ; null s'il est invalide. */
