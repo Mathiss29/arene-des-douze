@@ -80,7 +80,7 @@ async function parcours() {
   const j0 = await joueur();
   verifier(!!j0 && j0.monstres.length === 4, 'Nouveau joueur : 4 monstres de départ, partie sauvegardée');
 
-  // le premier stage se perd parfois en auto (~4 % des combats) : jusqu'à 3 essais, comme un joueur qui rejoue
+  // le premier stage se gagne à tous les coups en auto (choix de Mathis) ; une défaite est notée, puis on rejoue (3 essais au plus)
   const debut = Date.now();
   let j = await joueur(), essais = 0;
   while (!j.stagesFinis.includes('astrub-1') && essais < 3) {
@@ -97,9 +97,10 @@ async function parcours() {
     while (!fini && Date.now() - t0 < 180_000) {
       await attendre(2000);
       j = await joueur();
-      fini = j.stagesFinis.includes('astrub-1') || await page.evaluate(() => !!window.game.scene.getScene('combat').combat?.fini);
+      // une victoire n'est écrite qu'à l'écran de fin : seule une vraie défaite (ou un nul) arrête l'attente
+      fini = j.stagesFinis.includes('astrub-1') || await page.evaluate(() => { const c = window.game.scene.getScene('combat').combat; return !!c?.fini && c.vainqueur !== 'A'; });
     }
-    if (!j.stagesFinis.includes('astrub-1')) { await capture(`defaite-${essais}`); console.log(`  (défaite à l'essai ${essais})`); }
+    if (!j.stagesFinis.includes('astrub-1')) { await capture(`defaite-${essais}`); verifier(false, `Défaite au premier stage (essai ${essais}) : il doit se gagner à tous les coups`); }
   }
   await attendre(2000);
   await capture('victoire');

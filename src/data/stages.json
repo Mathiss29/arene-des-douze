@@ -13,51 +13,51 @@
     {
      "id": "piou_violet",
      "etoiles": 1,
-     "niveau": 3
+     "niveau": 1
     },
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 3
+     "niveau": 1
     },
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 3
+     "niveau": 1
     }
    ],
    [
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 4
+     "niveau": 2
     },
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 4
+     "niveau": 2
     },
     {
      "id": "piou_violet",
      "etoiles": 1,
-     "niveau": 4
+     "niveau": 2
     }
    ],
    [
     {
      "id": "scarafeuille_vert",
      "etoiles": 3,
-     "niveau": 4
+     "niveau": 2
     },
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 4
+     "niveau": 2
     },
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 4
+     "niveau": 2
     }
    ]
   ]
@@ -76,51 +76,51 @@
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 4
+     "niveau": 3
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 4
+     "niveau": 3
     },
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 4
+     "niveau": 3
     }
    ],
    [
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 5
+     "niveau": 4
     },
     {
      "id": "piou_violet",
      "etoiles": 1,
-     "niveau": 5
+     "niveau": 4
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 5
+     "niveau": 4
     }
    ],
    [
     {
      "id": "kwak_de_vent",
-     "etoiles": 3,
-     "niveau": 4
+     "etoiles": 2,
+     "niveau": 3
     },
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 5
+     "niveau": 4
     },
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 5
+     "niveau": 4
     }
    ]
   ]
@@ -139,51 +139,51 @@
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 5
+     "niveau": 2
     },
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 5
+     "niveau": 2
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 5
+     "niveau": 2
     }
    ],
    [
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 6
+     "niveau": 3
     },
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 6
+     "niveau": 3
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 6
+     "niveau": 3
     }
    ],
    [
     {
      "id": "scarafeuille_rouge",
      "etoiles": 3,
-     "niveau": 5
+     "niveau": 2
     },
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 6
+     "niveau": 3
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 6
+     "niveau": 3
     }
    ]
   ]

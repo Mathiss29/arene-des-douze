@@ -84,6 +84,8 @@ export class CombatScene extends Phaser.Scene {
   private survol: Vue | null = null;
   /** Ennemi désigné (réticule rouge), comme dans SW : visé par le sort relancé, et par le mode auto. */
   private cibleFocus: number | null = null;
+  /** Ennemi que le joueur a touché lui-même : le mode auto le vise ; sinon l'auto choisit comme `simulerCombat` (même IA, mêmes résultats). */
+  private cibleDesignee: number | null = null;
   private reticule!: Phaser.GameObjects.Graphics;
 
   private boutonsSorts: { cercle: Phaser.GameObjects.Graphics; icone: Phaser.GameObjects.Image; voile: Phaser.GameObjects.Graphics; cd: Phaser.GameObjects.Text; zone: Phaser.GameObjects.Zone }[] = [];
@@ -137,6 +139,7 @@ export class CombatScene extends Phaser.Scene {
   create() {
     this.vues.clear();
     this.cibleFocus = null;
+    this.cibleDesignee = null;
     this.boutonsSorts = [];
     this.frise = [];
     this.tags = [];
@@ -294,7 +297,7 @@ export class CombatScene extends Phaser.Scene {
   private jouerIA() {
     if (this.occupe || !this.combat.acteur) return;
     const allie = this.combat.acteur.camp === 'A';
-    const { sort, cible } = choisirAction(this.combat, allie ? this.focus()?.u.uid : undefined);
+    const { sort, cible } = choisirAction(this.combat, allie && this.cibleDesignee !== null ? this.cibleDesignee : undefined);
     this.jouerAction(sort, cible);
   }
 
@@ -366,7 +369,7 @@ export class CombatScene extends Phaser.Scene {
   /** Clic sur un monstre : pendant ton tour, lance le sort ; sinon (ou sur un ennemi hors cible), le désigne. */
   private clicCible(vue: Vue) {
     if (!vue.u.vivant) return;
-    if (vue.u.camp === 'B') this.cibleFocus = vue.u.uid;
+    if (vue.u.camp === 'B') this.cibleFocus = this.cibleDesignee = vue.u.uid;
     if (this.ciblesPossibles().includes(vue)) this.lancer(vue);
     else this.majCibles();
   }
@@ -595,6 +598,7 @@ export class CombatScene extends Phaser.Scene {
       this.vues.delete(uid);
     }
     this.cibleFocus = null;
+    this.cibleDesignee = null;
     this.majTitre();
     const bandeau = this.bandeauVague(e.vague, e.total);
     await this.attendre(500);

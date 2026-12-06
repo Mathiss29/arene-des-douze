@@ -291,6 +291,7 @@ Kamas (le mana de SW), Énergie, Pierres d'âme, Ogrines (les cristaux de SW, ga
   ✓ Les stages donnent parfois un monstre (SW : ~1 à 3 %) et de l'énergie ; ⚠ nos taux : 3 % et 25 % (1 à 3).
   ✓ Récompense la première fois qu'une zone est finie en Normal (SW : souvent un monstre) : Astrub donne un Scarafeuille Bleu ★★★.
   ⚠ Difficile / Enfer : +1 / +2 étoiles et +10 / +20 niveaux aux ennemis, récompenses ×2 / ×3 (les nôtres).
+  Choix de Mathis (6 déc. 2026) : les 3 premiers stages d'Astrub se gagnent à tous les coups en auto avec l'équipe de départ (ennemis 1 à 3 niveaux plus bas, Kwak de Vent du stage 2 en 2★) ; vérifié sur 1 500 combats par `tests/parcours.test.ts`.
   Idées retenues : 1. Brèche du jour (comme la Faille dimensionnelle de SW ⚠ à vérifier sur la version actuelle), quand toutes
   les zones sont finies en Normal ; 2. conseil d'élément dans l'aperçu ; 3. pastilles « Nouveau ! » ; 4. îles vivantes (flottement fait,
   particules plus tard) ; 5. énergie rendue au niveau d'invocateur ⚠ (à vérifier, avec le niveau d'invocateur) ; 6. texte de Ganymède

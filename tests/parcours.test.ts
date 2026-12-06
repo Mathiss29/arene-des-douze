@@ -46,6 +46,16 @@ describe('parcours d\'un nouveau joueur', () => {
     expect(stageAccessible(j, 'astrub-2')).toBe(true);
   });
 
+  it('les 3 premiers stages se gagnent à tous les coups en auto, dans l\'ordre, avec l\'équipe de départ (choix de Mathis)', () => {
+    let j = nouveauJoueur();
+    for (const id of ['astrub-1', 'astrub-2', 'astrub-3']) {
+      const s = stage(id);
+      const defaites = Array.from({ length: 1500 }, (_, g) => g * 7919 + 3).filter((g) => !simulerCombat(j, s, j.equipe, g).victoire);
+      expect(defaites, `${id} : graines perdues`).toEqual([]);
+      j = appliquerVictoire(j, s, tirerButin(j, s, 3), T0).joueur;
+    }
+  });
+
   it('finit Astrub en Normal en montant d\'équipe, invoque, porte une rune, et tout survit à la sauvegarde', () => {
     let j = nouveauJoueur();
     const z = zone('astrub');
