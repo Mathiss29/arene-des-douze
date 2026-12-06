@@ -244,17 +244,30 @@ export class InvocationScene extends Phaser.Scene {
     const sp = this.garder(monstreEnPied(this, m.id, CX, pieds, 1.5).setDepth(1600));
     let acteur: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image = sp;
     const habiller = (o: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image) => { if (silhouette) o.setTintFill(0x0b0d14); else o.clearTint(); };
+    let kx = 1, ky = 1; // échelle finale du sprite (avant l'apparition)
+    // la pose nette arrive après coup : elle se cale sur le sprite à sa taille finale, puis reprend l'apparition où elle en est
     const tard = () => this.time.delayedCall(0, () => {
-      if (!sp.active) return;
+      if (!sp.active || acteur !== sp) return;
+      const sx = sp.scaleX, sy = sp.scaleY, a = sp.alpha;
+      sp.setScale(kx, ky);
       const pose = poseNette(this, m.id, sp);
-      if (pose) { this.garder(pose); pose.setScale(pose.scaleX * (acteur.scaleX / sp.scaleX || 1), pose.scaleY * (acteur.scaleY / sp.scaleY || 1)); acteur = pose; habiller(pose); }
+      sp.setScale(sx, sy);
+      if (!pose) return;
+      this.garder(pose);
+      const px = pose.scaleX, py = pose.scaleY, avance = Math.min(1, sx / kx);
+      pose.setScale(px * avance, py * avance).setAlpha(a);
+      this.tweens.killTweensOf(sp);
+      if (avance < 1 || a < 1) this.tweens.add({ targets: pose, scaleX: px, scaleY: py, alpha: 1, duration: 300, ease: 'Back.easeOut' });
+      acteur = pose; habiller(pose);
     });
     const pose = poseNette(this, m.id, sp, tard);
     if (pose) { this.garder(pose); acteur = pose; }
     habiller(acteur);
-    const kx = acteur.scaleX, ky = acteur.scaleY;
-    acteur.setScale(kx * 0.3, ky * 0.3).setAlpha(0);
-    this.tweens.add({ targets: acteur, scaleX: kx, scaleY: ky, alpha: 1, duration: 450, ease: 'Back.easeOut' });
+    kx = acteur.scaleX; ky = acteur.scaleY;
+    if (acteur !== sp) { kx = sp.scaleX; ky = sp.scaleY; }
+    const fx = acteur.scaleX, fy = acteur.scaleY;
+    acteur.setScale(fx * 0.3, fy * 0.3).setAlpha(0);
+    this.tweens.add({ targets: acteur, scaleX: fx, scaleY: fy, alpha: 1, duration: 450, ease: 'Back.easeOut' });
     const contour = this.garder(this.add.image(CX, pieds - 90, 'cercle:doux').setTint(0xffffff).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(260, 300).setAlpha(0.8).setDepth(1590));
     this.time.delayedCall(950, () => {
       silhouette = false;
