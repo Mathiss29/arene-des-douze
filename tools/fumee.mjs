@@ -4,7 +4,7 @@
  * 1. Parcours d'un nouveau joueur, joué au doigt (vrais clics) : île, préparation, « Combattre », ×3 et Auto jusqu'à la victoire,
  *    invocation, rune portée, puis la page est rechargée et la sauvegarde vérifiée (et l'export/import).
  * 2. Chaque écran ouvert sur PC (1280 × 720), avec une partie de test : Astrub fini, une équipe 6★ avec des runes, des pierres, des cadeaux.
- * 3. Les mêmes écrans sur téléphone en paysage (844 × 390, écran tactile, densité 3).
+ * 3. Les mêmes écrans sur téléphone en paysage (844 × 390, écran tactile, densité 2).
  * Les zones et donjons pas encore faits sont aussi ouverts, pour vérifier qu'ils restent fermés sans planter.
  * CAPTURES=dossier : enregistre une capture de chaque écran.
  */
@@ -94,19 +94,25 @@ async function parcours() {
     if (await texteVisible('▶ Auto')) await toucher('▶ Auto');
     const t0 = Date.now();
     let fini = false;
-    while (!fini && Date.now() - t0 < 180_000) {
+    // la machine de GitHub dessine sans carte graphique : un combat peut y prendre plusieurs minutes
+    while (!fini && Date.now() - t0 < 420_000) {
       await attendre(2000);
       j = await joueur();
       // une victoire n'est écrite qu'à l'écran de fin : seule une vraie défaite (ou un nul) arrête l'attente
       fini = j.stagesFinis.includes('astrub-1') || await page.evaluate(() => { const c = window.game.scene.getScene('combat').combat; return !!c?.fini && c.vainqueur !== 'A'; });
     }
-    if (!j.stagesFinis.includes('astrub-1')) { await capture(`defaite-${essais}`); verifier(false, `Défaite au premier stage (essai ${essais}) : il doit se gagner à tous les coups`); }
+    if (!j.stagesFinis.includes('astrub-1')) {
+      await capture(`defaite-${essais}`);
+      if (!fini) { verifier(false, `Combat du premier stage pas fini en ${Math.round((Date.now() - t0) / 1000)} s`); break; }
+      verifier(false, `Défaite au premier stage (essai ${essais}) : il doit se gagner à tous les coups`);
+    }
   }
   await attendre(2000);
   await capture('victoire');
   verifier(j.stagesFinis.includes('astrub-1'), `Premier stage gagné en auto (${essais} essai${essais > 1 ? 's' : ''}, ${Math.round((Date.now() - debut) / 1000)} s)`);
   verifier(j.kamas > j0.kamas && j.pierresAme >= 1, 'Butin reçu : kamas et pierre d\'âme');
-  verifier(j.energie && j.energie.n < 500, 'Énergie payée au départ');
+  // (l'énergie gagnée en butin peut ramener la jauge à 500 : on regarde l'énergie dépensée, comptée par les missions)
+  verifier((j.missions?.compte?.energie1 ?? 0) >= 3, 'Énergie payée au départ');
 
   await ecran('Invocation (nouveau joueur)', 'invocation');
   await toucher('Invoquer');
@@ -201,7 +207,7 @@ try {
   await parcours();
   console.log('— Écrans (PC 1280 × 720)');
   await ecrans();
-  await ouvrir('telephone', { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  await ouvrir('telephone', { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   console.log('— Parcours d\'un nouveau joueur (téléphone, au doigt)');
   await parcours();
   console.log('— Écrans (téléphone 844 × 390, paysage)');
