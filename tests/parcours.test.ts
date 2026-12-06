@@ -56,6 +56,20 @@ describe('parcours d\'un nouveau joueur', () => {
     }
   });
 
+  it('puis une pente douce jusqu\'au boss d\'Astrub, en gagnant chaque stage une seule fois (choix de Mathis : ~90 → ~60 %)', () => {
+    const attendu: Record<string, [number, number]> = { 'astrub-4': [76, 95], 'astrub-5': [68, 90], 'astrub-6': [60, 85], 'astrub-7': [48, 72] };
+    let j = nouveauJoueur();
+    for (let k = 1; k <= 7; k++) {
+      const s = stage(`astrub-${k}`), graines = Array.from({ length: 800 }, (_, g) => g * 7919 + 3);
+      const gagnees = graines.filter((g) => simulerCombat(j, s, j.equipe, g).victoire);
+      const [min, max] = attendu[s.id] ?? [100, 100];
+      const taux = (100 * gagnees.length) / graines.length;
+      expect(taux, `${s.id} : ${taux.toFixed(1)} % de victoires`).toBeGreaterThanOrEqual(min);
+      expect(taux, `${s.id} : ${taux.toFixed(1)} % de victoires`).toBeLessThanOrEqual(max);
+      j = appliquerVictoire(j, s, tirerButin(j, s, gagnees[0]), T0).joueur;
+    }
+  });
+
   it('finit Astrub en Normal en montant d\'équipe, invoque, porte une rune, et tout survit à la sauvegarde', () => {
     let j = nouveauJoueur();
     const z = zone('astrub');

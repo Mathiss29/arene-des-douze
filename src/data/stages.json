@@ -139,51 +139,51 @@
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 2
+     "niveau": 4
     },
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 2
+     "niveau": 4
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 2
+     "niveau": 4
     }
    ],
    [
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 3
+     "niveau": 5
     },
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 3
+     "niveau": 5
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 3
+     "niveau": 5
     }
    ],
    [
     {
      "id": "scarafeuille_rouge",
-     "etoiles": 3,
-     "niveau": 2
+     "etoiles": 2,
+     "niveau": 4
     },
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 3
+     "niveau": 5
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 3
+     "niveau": 5
     }
    ]
   ]
@@ -202,51 +202,51 @@
     {
      "id": "piou_violet",
      "etoiles": 1,
-     "niveau": 6
+     "niveau": 4
     },
     {
      "id": "piou_violet",
      "etoiles": 1,
-     "niveau": 6
+     "niveau": 4
     },
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 6
+     "niveau": 4
     }
    ],
    [
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 7
+     "niveau": 5
     },
     {
      "id": "piou_violet",
      "etoiles": 1,
-     "niveau": 7
+     "niveau": 5
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 7
+     "niveau": 5
     }
    ],
    [
     {
      "id": "scarafeuille_blanc",
      "etoiles": 3,
-     "niveau": 6
+     "niveau": 4
     },
     {
      "id": "piou_violet",
      "etoiles": 1,
-     "niveau": 7
+     "niveau": 5
     },
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 7
+     "niveau": 5
     }
    ]
   ]
@@ -265,51 +265,51 @@
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 7
+     "niveau": 5
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 7
+     "niveau": 5
     },
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 7
+     "niveau": 5
     }
    ],
    [
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 8
+     "niveau": 6
     },
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 8
+     "niveau": 6
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 8
+     "niveau": 6
     }
    ],
    [
     {
      "id": "kwak_de_glace",
      "etoiles": 3,
-     "niveau": 7
+     "niveau": 5
     },
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 8
+     "niveau": 6
     },
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 8
+     "niveau": 6
     }
    ]
   ]
@@ -344,7 +344,7 @@
    [
     {
      "id": "scarafeuille_vert",
-     "etoiles": 3,
+     "etoiles": 2,
      "niveau": 6
     },
     {
@@ -361,7 +361,7 @@
    [
     {
      "id": "kwak_de_vent",
-     "etoiles": 3,
+     "etoiles": 2,
      "niveau": 8
     },
     {
@@ -392,56 +392,56 @@
     {
      "id": "piou_violet",
      "etoiles": 1,
-     "niveau": 9
+     "niveau": 8
     },
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 9
+     "niveau": 8
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 9
+     "niveau": 8
     }
    ],
    [
     {
      "id": "piou_jaune",
      "etoiles": 1,
-     "niveau": 10
+     "niveau": 9
     },
     {
      "id": "scarafeuille_rouge",
-     "etoiles": 3,
-     "niveau": 8
+     "etoiles": 2,
+     "niveau": 7
     },
     {
      "id": "piou_vert",
      "etoiles": 1,
-     "niveau": 10
+     "niveau": 9
     }
    ],
    [
     {
      "id": "scarafeuille_noir",
-     "etoiles": 3,
-     "niveau": 10
+     "etoiles": 2,
+     "niveau": 9
     },
     {
      "id": "piou_violet",
      "etoiles": 1,
-     "niveau": 9
+     "niveau": 8
     },
     {
      "id": "piou_rouge",
      "etoiles": 1,
-     "niveau": 9
+     "niveau": 8
     },
     {
      "id": "piou_bleu",
      "etoiles": 1,
-     "niveau": 9
+     "niveau": 8
     }
    ]
   ]
