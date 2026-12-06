@@ -68,4 +68,5 @@ Le GDD est dans `docs/GDD.md` ; la feuille de route de l'alpha dans `docs/ALPHA.
   une matière par élément (braises, bulles, feuilles, rayons dorés, fumée), cercle runique, halo, moment de l'éveil.
 - Effets officiels de Dofus 3 (`src/render/fx.ts`, gardés pour plus tard) : atlas dans `public/assets/fx`, images sur le R2 (`fx/fx_<id>.webp`), définitions dans `src/data/fx.json`.
 - Build : Phaser dans son propre fichier (`vite.config.ts`, gardé en cache d'une mise en ligne à l'autre), maquettes chargées seulement à la demande.
+- Chaque PR lance tests, fumée (captures en pièce jointe du run) et build (`.github/workflows/tests.yml`).
 - Le site est publié sur GitHub Pages (`.github/workflows/deploiement.yml`), seule origine autorisée en CORS par le R2 avec diablofus.com.
