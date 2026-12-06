@@ -231,6 +231,11 @@ que SW y donne un peu plus de 5★ que le mystique, un autre les mêmes chances 
 Maquette « Invocation : » 1A 2A 3A 4A 5C 6A 7B 8A 9A (14 nov. 2026) :
 - Écran : cercle au centre, pierres en colonne à gauche ; animation longue comme SW (la pierre tombe dans le cercle, lumière bleue,
   violette ou dorée selon les étoiles, bouton « Passer ») ; le monstre en grand, étoiles qui s'allument une à une, « Nouveau ! ».
+- Refonte « Invocation : » 1A 2B 3A 4 (les trois) 5A 6A 7A 8A 9A (6 déc. 2026) : dalle de pierre gravée (glyphes des Douze qui s'allument),
+  dessinée par le jeu en attendant l'image de Mathis (2B à l'essai) ; trois effets à l'essai (A : chute, glyphes, tourbillon, colonne ;
+  B : la pierre flotte, se fissure, se brise, ses éclats sont aspirés, explosion ; C : les deux) ; la lumière monte du bleu au violet (4★)
+  puis à l'or (5★) ; le monstre sort en silhouette puis prend ses couleurs ; 5★ : écran qui tremble, rayons dorés, « LÉGENDAIRE » ;
+  ×10 : cartes face cachée retournées une à une (les 4★ et 5★ brillent avant) ; fiche en médaillon avec « Invoquer à nouveau ».
 - Invoquer ×10 ✓ (SW depuis la v6.6.3). Coût comme SW ✓ : 300 kamas (pierre d'âme), 10 000 kamas (les autres).
 - 0.1 : toutes les pierres (âme, parfaite, élémentaires, Bonta/Brâkmar, légendaire). Fragments d'âme : plus tard.
 - Pierres parfaites : premiers passages des niveaux du donjon, fins de zone en Difficile/Enfer, vœu du Temple.
