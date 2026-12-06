@@ -18,7 +18,7 @@ VOILES = {62942, 63044}
 LUMIERES = {305396, 404317, 57871, 57971, 806080, 305477, 60327, 36648, 39767, 42481, 44653, 805552, 402668, 806081}
 W, H = int((x1 - x0) * K) + 2, int((y1 - y0) * K) + 2
 HC = round(W * 9 / 16); DY = (H - HC) // 2 + int(os.environ.get('DY', '0')); SC = 1280 / W
-# pieds des monstres en combat (CombatScene, PLACES)
+# pieds des monstres en combat (CombatScene, PLACES ; certains décors ont leurs propres places, PLACES_ARENES)
 PIEDS = [(380, 500), (190, 465), (530, 430), (330, 370), (900, 225), (1070, 265), (750, 290), (950, 355)]
 canvas = Image.new('RGBA', (W, H), (11, 18, 14, 255)); vides = 0
 for k, e in els:

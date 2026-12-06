@@ -51,6 +51,24 @@ const PLACES = {
   A: [[380, 500], [190, 465], [530, 430], [330, 370]],
   B: [[900, 225], [1070, 265], [750, 290], [950, 355]],
 } as const;
+type Places = { A: readonly (readonly [number, number])[]; B: readonly (readonly [number, number])[] };
+/**
+ * Décors où les places par défaut tombent dans un mur ou une falaise (signalé par un joueur au stage 7) :
+ * les ennemis y sont posés sur le sol praticable, même formation en losange (0 = leader / boss).
+ */
+const PLACES_ARENES: Record<string, Partial<Places>> = {
+  // salle des Scarafeuilles (stage 1) : murs de bois en arc à droite
+  'arenes/scarafeuilles_salle.webp': { B: [[680, 345], [990, 455], [565, 290], [880, 420]] },
+  // souterrains (stage 5) : rebord du mur du fond en haut à droite
+  'arenes/souterrains.webp': { B: [[850, 300], [1000, 370], [700, 360], [860, 450]] },
+  // repaire du Scarafeuille Noir (stage 7) : falaise à droite, sol de pierre en bas
+  // (tout le monde reste au-dessus de y = 500 : plus bas, la bulle du sort et les boutons cacheraient les barres)
+  'arenes/repaire_scarafeuille_noir.webp': {
+    A: [[340, 500], [150, 455], [480, 420], [290, 360]],
+    B: [[810, 415], [950, 460], [660, 385], [700, 490]],
+  },
+};
+const placesArene = (arene: string): Places => ({ ...PLACES, ...PLACES_ARENES[arene] });
 
 
 interface Vue {
@@ -170,7 +188,7 @@ export class CombatScene extends Phaser.Scene {
     creerAnimations(this, look.atlas);
     const meta = (this.cache.json.get(`${look.atlas}:meta`) as { meta?: { cell?: number[]; origin?: number[] } } | undefined)?.meta;
     const [ox, oy] = origine(meta);
-    const [x, y] = PLACES[u.camp][u.place];
+    const [x, y] = placesArene(this.stage.arene)[u.camp][u.place];
     // le boss du stage 7 est plus grand, avec sa barre de vie en haut (idée 10 de « Zaap : »)
     const boss = this.estBoss(u);
     const echelle = look.echelle * ZOOM * (boss ? 1.35 : 1);
