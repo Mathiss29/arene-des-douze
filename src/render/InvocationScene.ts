@@ -11,13 +11,13 @@ import { noterMission } from '../sim/missions';
 import { LOOKS } from './looks';
 import { creerAnimations } from './animations';
 import { chargerCercle, creerCercle, type Cercle } from './cercleInvocation';
-import { DORE, STYLES, VIOLET, jouerInvocation, lumiere, momentLegendaire, type Invocation, type StyleInvocation } from './effetsInvocation';
+import { DORE, VIOLET, jouerInvocation, lumiere, momentLegendaire, type Invocation } from './effetsInvocation';
 import { COULEUR, H, NOM_ELEMENT, NOM_TYPE, OR, POLICE, W, bouton, chargerUi, fmt, hex, monstreEnPied, poseNette, panneau, texte, texteLeader, plaqueRessource } from './ui';
 
 /**
- * Cercle d'invocation (maquette « Invocation : » 1A 2B 3A 4 (les trois) 5A 6A 7A 8A 9A, 6 déc. 2026).
- * Dalle de pierre gravée à gauche (glyphes des Douze qui s'allument), pierres dans une fenêtre à droite ;
- * effet A, B ou C au choix pendant l'essai (pastilles en haut à gauche) ; la lumière monte du bleu au violet puis à l'or ;
+ * Cercle d'invocation (maquette « Invocation : » 1A 2B 3A 4A 5A 6A 7A 8A 9A, 6 déc. 2026).
+ * Dalle de pierre gravée à gauche (dessin de Mathis, glyphes des Douze qui s'allument), pierres dans une fenêtre à droite ;
+ * effet A (chute, glyphes, tourbillon, colonne) ; la lumière monte du bleu au violet puis à l'or ;
  * le monstre sort en silhouette puis prend ses couleurs ; moment « LÉGENDAIRE » pour un 5★ ;
  * ×10 : dix cartes face cachée qui se retournent une à une ; fiche en médaillon de pierre avec « Invoquer à nouveau ».
  */
@@ -26,8 +26,6 @@ const COULEUR_PIERRE: Record<Pierre, number> = {
 };
 const CX = 430, CY = 368, RAYON = 226;
 const PX = 866, PL = 394, PY = 62, PH = 644;
-const CLE_STYLE = 'arene-des-douze:effetInvocation';
-const lireStyle = (): StyleInvocation => { try { const s = localStorage.getItem(CLE_STYLE); return STYLES.includes(s as StyleInvocation) ? s as StyleInvocation : 'C'; } catch { return 'C'; } };
 
 export class InvocationScene extends Phaser.Scene {
   private joueur!: Joueur;
@@ -37,11 +35,10 @@ export class InvocationScene extends Phaser.Scene {
   private avis?: Phaser.GameObjects.Container;
   private cercle!: Cercle;
   private enCours?: Invocation;
-  private style: StyleInvocation = 'C';
 
   constructor() { super('invocation'); }
 
-  init() { this.joueur = charger(); this.etat = 'repos'; this.calque = []; this.enCours = undefined; this.style = lireStyle(); }
+  init() { this.joueur = charger(); this.etat = 'repos'; this.calque = []; this.enCours = undefined; }
 
   preload() {
     chargerUi(this, []);
@@ -90,7 +87,6 @@ export class InvocationScene extends Phaser.Scene {
     this.garder(this.add.graphics().setDepth(999).fillStyle(0x10130d, 0.8).fillRoundedRect(16, 66, 150, 30, 8).lineStyle(1.2, 0x5d6f52).strokeRoundedRect(16, 66, 150, 30, 8));
     this.t(28, 81, 'Monstres', 13, '#9fb3a6', true, 0, 0.5);
     this.t(156, 81, `${j.monstres.length} / ${j.places}`, 14, plein ? '#ff9b7a' : '#ffffff', true, 1, 0.5);
-    this.choixStyle();
     if (this.etat === 'resultat') return;
 
     this.cercle.teinter(VERT); this.cercle.intensite(0.35); this.cercle.eteindreGlyphes();
@@ -121,21 +117,6 @@ export class InvocationScene extends Phaser.Scene {
     this.cout(CX + 125, H - 45, PIERRES[p].cout * 10, '#2b3a0a');
     if (refus(j, p, 1)) b1.griser();
     if (refus(j, p, 10)) b10.griser();
-  }
-
-  /** Essai des trois effets (maquette 4 : « un exemple de chaque ») ; le choix est gardé. */
-  private choixStyle() {
-    this.t(16, 112, 'Effet (essai)', 12, '#9fb3a6', true, 0, 0.5);
-    STYLES.forEach((s, i) => {
-      const x = 112 + i * 30, on = s === this.style;
-      this.garder(this.add.graphics().setDepth(999).fillStyle(on ? 0x2f3a16 : 0x10130d, 0.9).fillRoundedRect(x - 12, 100, 24, 24, 6).lineStyle(1.5, on ? VERT : 0x5d6f52).strokeRoundedRect(x - 12, 100, 24, 24, 6));
-      this.t(x, 112, s, 13, on ? '#d8ff5a' : '#c9d4bd', true, 0.5, 0.5, 1001);
-      this.garder(this.add.zone(x, 112, 26, 26).setDepth(1002).setInteractive({ useHandCursor: true })).on('pointerdown', () => {
-        if (this.etat === 'anim') return;
-        this.style = s; try { localStorage.setItem(CLE_STYLE, s); } catch { /* rien */ }
-        this.dessiner();
-      });
-    });
   }
 
   private listePierres() {
@@ -218,7 +199,7 @@ export class InvocationScene extends Phaser.Scene {
       if (pret) go(); else this.load.once(Phaser.Loader.Events.COMPLETE, () => this.time.delayedCall(0, go));
     };
     this.enCours = jouerInvocation(this, {
-      cercle: this.cercle, style: this.style, pierre: `pierre_${p}`, couleurPierre: COULEUR_PIERRE[p],
+      cercle: this.cercle, pierre: `pierre_${p}`, couleurPierre: COULEUR_PIERRE[p],
       depart: { x: PX + 58, y: 142 + ip * 62 }, meilleur, fin,
     });
     this.btn(bouton(this, W - 100, H - 44, 150, 44, 'Passer ▸▸', false, () => this.enCours?.passer(), 4100));

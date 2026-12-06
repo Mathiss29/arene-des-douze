@@ -3,14 +3,10 @@ import { H, W } from './ui';
 import type { Cercle } from './cercleInvocation';
 
 /**
- * Effets d'invocation (maquette « Invocation : » 4 = un exemple de chaque, 5A, 7A ; 6 déc. 2026).
- * A : la pierre tombe dans le cercle, les glyphes s'allument un à un, tourbillon, colonne de lumière, éclat.
- * B : la pierre flotte au centre, se fissure et se brise ; ses éclats sont aspirés en spirale, puis explosion de lumière.
- * C : les deux : la pierre tombe, se brise, ses éclats tournent avec les glyphes, puis la colonne les emporte.
+ * Effet d'invocation (maquette « Invocation : » 4A choisi par Mathis après essai de A, B et C ; 5A, 7A ; 6 déc. 2026) :
+ * la pierre tombe dans le cercle, les glyphes s'allument un à un, tourbillon, colonne de lumière, éclat.
  * 5A : la lumière commence bleue et monte en violet (4★) puis en or (5★) en cours de route.
  */
-export type StyleInvocation = 'A' | 'B' | 'C';
-export const STYLES: StyleInvocation[] = ['A', 'B', 'C'];
 
 export const BLEU = 0x6fb6ff, VIOLET = 0xb47aff, DORE = 0xffcf4a;
 export const lumiere = (etoiles: number) => (etoiles >= 5 ? DORE : etoiles === 4 ? VIOLET : BLEU);
@@ -32,17 +28,8 @@ function textures(scene: Phaser.Scene) {
     c.fillStyle = gx; c.fillRect(0, 0, w, h);
     c.globalCompositeOperation = 'destination-in';
     const gy = c.createLinearGradient(0, 0, 0, h);
-    gy.addColorStop(0, 'rgba(0,0,0,0)'); gy.addColorStop(0.45, 'rgba(0,0,0,.8)'); gy.addColorStop(1, 'rgba(0,0,0,1)');
+    gy.addColorStop(0, 'rgba(0,0,0,0)'); gy.addColorStop(0.45, 'rgba(0,0,0,.8)'); gy.addColorStop(0.88, 'rgba(0,0,0,1)'); gy.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = gy; c.fillRect(0, 0, w, h);
-    t.refresh();
-  }
-  // éclat de pierre : polygone irrégulier avec une arête claire
-  for (let k = 0; k < 3; k++) {
-    const t = scene.textures.createCanvas(`inv:eclat${k}`, 48, 48)!, c = t.getContext();
-    const pts = [[[6, 10], [40, 4], [30, 42]], [[4, 24], [24, 4], [44, 20], [28, 44]], [[10, 6], [44, 30], [6, 40]]][k];
-    c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x, y)); c.closePath();
-    const g = c.createLinearGradient(0, 0, 48, 48); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8a8a8a');
-    c.fillStyle = g; c.fill(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.9)'; c.stroke();
     t.refresh();
   }
   // étincelle allongée (traînée du tourbillon)
@@ -60,7 +47,6 @@ export interface Invocation {
 
 export interface OptionsInvocation {
   cercle: Cercle;
-  style: StyleInvocation;
   /** Clé de texture de la pierre et sa couleur. */
   pierre: string;
   couleurPierre: number;
@@ -72,8 +58,8 @@ export interface OptionsInvocation {
   fin: () => void;
 }
 
-/** Durée de chaque style jusqu'à l'éclat final (ms). */
-export const DUREE: Record<StyleInvocation, number> = { A: 3300, B: 3500, C: 4000 };
+/** Durée jusqu'à l'éclat final (ms). */
+export const DUREE = 3300;
 
 export function jouerInvocation(scene: Phaser.Scene, o: OptionsInvocation): Invocation {
   textures(scene);
@@ -161,8 +147,8 @@ export function jouerInvocation(scene: Phaser.Scene, o: OptionsInvocation): Invo
   /** Colonne de lumière qui jaillit du centre. */
   const colonne = (t: number) => a(t, () => {
     const largeur = r * 0.95;
-    const c1 = garder(scene.add.image(cx, cy + 12, 'inv:rayon').setOrigin(0.5, 1).setBlendMode(ADD).setDisplaySize(largeur * 0.3, 10).setDepth(2970));
-    const c2 = garder(scene.add.image(cx, cy + 12, 'inv:rayon').setOrigin(0.5, 1).setBlendMode(ADD).setDisplaySize(largeur * 0.12, 10).setTint(0xffffff).setDepth(2971));
+    const c1 = garder(scene.add.image(cx, cy + 40, 'inv:rayon').setOrigin(0.5, 1).setBlendMode(ADD).setDisplaySize(largeur * 0.3, 10).setDepth(2970));
+    const c2 = garder(scene.add.image(cx, cy + 40, 'inv:rayon').setOrigin(0.5, 1).setBlendMode(ADD).setDisplaySize(largeur * 0.12, 10).setTint(0xffffff).setDepth(2971));
     teintes.push(c1); c1.setTint(col);
     scene.tweens.add({ targets: c1, displayHeight: cy + 140, displayWidth: largeur, duration: 520, ease: 'Cubic.easeOut' });
     scene.tweens.add({ targets: c2, displayHeight: cy + 140, displayWidth: largeur * 0.38, duration: 420, ease: 'Cubic.easeOut' });
@@ -185,128 +171,15 @@ export function jouerInvocation(scene: Phaser.Scene, o: OptionsInvocation): Invo
       onComplete: () => { terminer(); scene.tweens.add({ targets: blanc, fillAlpha: 0, duration: 520, delay: 60, onComplete: () => blanc.destroy() }); },
     });
   });
-  /** Fissures lumineuses sur la pierre (n = 1, 2, 3…). */
-  const fissures = scene.add.graphics().setDepth(2961).setBlendMode(ADD);
-  garder(fissures);
-  const traits: number[][] = [];
-  const fissurer = () => {
-    const ang = Math.random() * Math.PI * 2, pts = [0, 0];
-    let x = 0, y = 0, d = ang;
-    for (let k = 0; k < 4; k++) { d += (Math.random() - 0.5) * 0.9; x += Math.cos(d) * 7; y += Math.sin(d) * 7; pts.push(x, y); }
-    traits.push(pts);
-    pierre.setTint(melange(0xffffff, col, 0.2));
-  };
-  const dessinerFissures = () => {
-    fissures.clear().setPosition(pierre.x, pierre.y);
-    const k = pierre.displayWidth / 56;
-    for (const p of traits) {
-      fissures.lineStyle(3.2 * k, col, 0.9).beginPath().moveTo(p[0] * k, p[1] * k);
-      for (let i = 2; i < p.length; i += 2) fissures.lineTo(p[i] * k, p[i + 1] * k);
-      fissures.strokePath();
-      fissures.lineStyle(1.2 * k, 0xffffff, 1).beginPath().moveTo(p[0] * k, p[1] * k);
-      for (let i = 2; i < p.length; i += 2) fissures.lineTo(p[i] * k, p[i + 1] * k);
-      fissures.strokePath();
-    }
-  };
-  scene.events.on('update', dessinerFissures);
-  garder({ destroy: () => scene.events.off('update', dessinerFissures) });
-
-  /** La pierre éclate en morceaux ; `orbite` : ils tournent autour du centre et rétrécissent jusqu'à `fin` ms. */
-  const briser = (t: number, orbite: { rayon: number; duree: number; aspire: boolean }) => a(t, () => {
-    pierre.setVisible(false); lueurPierre.setVisible(false); traits.length = 0;
-    const flash = garder(scene.add.image(pierre.x, pierre.y, 'cercle:doux').setTint(0xffffff).setBlendMode(ADD).setDisplaySize(60, 60).setDepth(2962));
-    scene.tweens.add({ targets: flash, displayWidth: 320, displayHeight: 320, alpha: 0, duration: 420, ease: 'Quad.easeOut' });
-    scene.cameras.main.shake(200, 0.008);
-    const n = 18;
-    for (let i = 0; i < n; i++) {
-      const s = garder(scene.add.image(pierre.x, pierre.y, `inv:eclat${i % 3}`).setTint(melange(o.couleurPierre, 0xffffff, 0.15)).setDepth(2963));
-      s.setScale(0.35 + Math.random() * 0.45);
-      const a0 = (i / n) * Math.PI * 2 + Math.random() * 0.3, r0 = orbite.rayon * (0.75 + Math.random() * 0.4);
-      const etat = { k: 0 };
-      // les morceaux jaillissent, puis tournent en spirale (et sont aspirés vers le centre si `aspire`)
-      scene.tweens.add({
-        targets: etat, k: 1, duration: orbite.duree, ease: 'Linear',
-        onUpdate: () => {
-          const k = etat.k, sortie = Math.min(1, k * 5), ang = a0 + k * k * 9;
-          const rr = r0 * Phaser.Math.Easing.Cubic.Out(sortie) * (orbite.aspire ? 1 - k * k : 1);
-          s.setPosition(cx + Math.cos(ang) * rr, (pierre.y + (cy - pierre.y) * sortie) + Math.sin(ang) * rr * 0.95);
-          s.rotation += 0.25;
-          if (orbite.aspire) s.setAlpha(1 - Math.max(0, k - 0.85) / 0.15);
-        },
-      });
-      const lueur = garder(scene.add.image(s.x, s.y, 'luciole').setBlendMode(ADD).setDisplaySize(26, 26).setDepth(2962));
-      teintes.push(lueur); lueur.setTint(col);
-      const coller = () => { if (s.active && lueur.active) lueur.setPosition(s.x, s.y).setAlpha(s.alpha * 0.9); };
-      scene.events.on('update', coller); garder({ destroy: () => scene.events.off('update', coller) });
-      objetsEclats.push(s);
-    }
-  });
-  const objetsEclats: Phaser.GameObjects.Image[] = [];
-  /** Les éclats montent dans la colonne. */
-  const emporter = (t: number) => a(t, () => {
-    for (const s of objetsEclats) { scene.tweens.killTweensOf(s); scene.tweens.add({ targets: s, x: cx + (s.x - cx) * 0.2, y: -40, alpha: 0, duration: 600 + Math.random() * 300, ease: 'Cubic.easeIn' }); }
-  });
-  /** Point qui se contracte puis explose (B). */
-  const explosion = (t: number) => {
-    a(t, () => {
-      const point = garder(scene.add.image(cx, cy, 'cercle:doux').setBlendMode(ADD).setDisplaySize(r * 1.6, r * 1.6).setDepth(2965));
-      teintes.push(point); point.setTint(col);
-      scene.tweens.add({ targets: point, displayWidth: 30, displayHeight: 30, duration: 260, ease: 'Cubic.easeIn' });
-    });
-    a(t + 280, () => {
-      scene.cameras.main.shake(400, 0.01);
-      for (const [d, k, ep] of [[0, 6, 12], [90, 4.5, 7]] as const) {
-        const onde = garder(scene.add.circle(cx, cy, r * 0.35).setStrokeStyle(ep, melange(col, 0xffffff, 0.3)).setBlendMode(ADD).setDepth(2966));
-        scene.tweens.add({ targets: onde, scale: k, alpha: 0, duration: 700, delay: d, ease: 'Cubic.easeOut' });
-      }
-      const e = garder(scene.add.particles(cx, cy, 'inv:trait', { speed: { min: 400, max: 900 }, lifespan: 700, scaleX: { start: 1.2, end: 0.2 }, scaleY: 0.8, rotate: { onEmit: (p) => Phaser.Math.RadToDeg(Math.atan2(p!.velocityY, p!.velocityX)) }, blendMode: 'ADD', tint: melange(col, 0xffffff, 0.3), emitting: false }).setDepth(2967));
-      e.explode(60);
-    });
-  };
-
-  // ── les trois styles ──
-  const montee = (tv: number, to: number) => {
-    if (finale !== BLEU) a(tv, () => monter(VIOLET, false));
-    if (finale === DORE) a(to, () => monter(DORE, true));
-  };
-  if (o.style === 'A') {
-    chute(0);
-    glyphesUnAUn(950, 95);
-    tourbillon(1050, 1800);
-    montee(1750, 2300);
-    a(1000, () => { scene.tweens.add({ targets: [pierre, lueurPierre], alpha: 0, scale: pierre.scale * 0.4, duration: 900, ease: 'Quad.easeIn' }); });
-    colonne(2450);
-    eclat(DUREE.A);
-  } else if (o.style === 'B') {
-    scene.tweens.add({ targets: pierre, x: cx, y: cy - 20, scale: k0 * 1.9, duration: 650, ease: 'Cubic.easeInOut' });
-    scene.tweens.add({ targets: pierre, y: cy - 34, duration: 600, delay: 650, yoyo: true, repeat: 1, ease: 'Sine.easeInOut' });
-    a(650, () => {
-      cercle.intensite(0.6, 800);
-      const aspire = garder(scene.add.particles(cx, cy - 20, 'luciole', {
-        emitZone: { type: 'edge', source: new Phaser.Geom.Circle(0, 0, r * 0.9), quantity: 30 } as unknown as Phaser.Types.GameObjects.Particles.EmitZoneData,
-        moveToX: 0, moveToY: 0, lifespan: 650, scale: { start: 0.3, end: 0.8 }, alpha: { start: 0, end: 1 }, frequency: 30, blendMode: 'ADD', tint: melange(col, 0xffffff, 0.3),
-      }).setDepth(2958));
-      emetteurs.push(aspire);
-      a(1300, () => aspire.stop());
-      scene.tweens.add({ targets: pierre, angle: { from: -4, to: 4 }, duration: 60, yoyo: true, repeat: 18, delay: 500 });
-    });
-    for (const t of [900, 1250, 1550, 1750]) a(t, fissurer);
-    montee(1300, 1800);
-    briser(2000, { rayon: r * 0.85, duree: 1000, aspire: true });
-    a(2050, () => { scene.tweens.addCounter({ from: 1, to: 8, duration: 900, onUpdate: (tw) => { cercle.vitesse = tw.getValue(); } }); cercle.intensite(1, 900); });
-    explosion(2950);
-    eclat(DUREE.B);
-  } else {
-    chute(0);
-    for (const t of [950, 1080]) a(t, fissurer);
-    briser(1250, { rayon: r * 0.78, duree: 2100, aspire: false });
-    glyphesUnAUn(1300, 90);
-    tourbillon(1300, 1900);
-    montee(1950, 2550);
-    colonne(2950);
-    emporter(3000);
-    eclat(DUREE.C);
-  }
+  // ── la séquence ──
+  if (finale !== BLEU) a(1750, () => monter(VIOLET, false));
+  if (finale === DORE) a(2300, () => monter(DORE, true));
+  chute(0);
+  glyphesUnAUn(950, 95);
+  tourbillon(1050, 1800);
+  a(1000, () => { scene.tweens.add({ targets: [pierre, lueurPierre], alpha: 0, scale: pierre.scale * 0.4, duration: 900, ease: 'Quad.easeIn' }); });
+  colonne(2450);
+  eclat(DUREE);
 
   function terminer() {
     if (fini) return;
