@@ -68,5 +68,9 @@ Le GDD est dans `docs/GDD.md` ; la feuille de route de l'alpha dans `docs/ALPHA.
   une matière par élément (braises, bulles, feuilles, rayons dorés, fumée), cercle runique, halo, moment de l'éveil.
 - Effets officiels de Dofus 3 (`src/render/fx.ts`, gardés pour plus tard) : atlas dans `public/assets/fx`, images sur le R2 (`fx/fx_<id>.webp`), définitions dans `src/data/fx.json`.
 - Build : Phaser dans son propre fichier (`vite.config.ts`, gardé en cache d'une mise en ligne à l'autre), maquettes chargées seulement à la demande.
+  Phaser allégé : `import Phaser from 'phaser'` pointe sur `src/phaserLeger.js` (sources de Phaser sans physique, tuiles, Camera3D ;
+  objets de jeu dans `src/phaserObjets.js`, sans Mesh, Video, BitmapText, RenderTexture, TileSprite…) : un nouvel objet `this.add.xxx`
+  doit y être ajouté. Écrans chargés à la demande (`src/render/scenesDifferees.ts`) : seuls l'île et la fenêtre des combats à
+  répétition partent au démarrage, les autres écrans se téléchargent en arrière-plan ensuite ; un écran à brancher dans `main.ts` avec `sceneDifferee()`.
 - Chaque PR lance tests, fumée (captures en pièce jointe du run) et build (`.github/workflows/tests.yml`).
 - Le site est publié sur GitHub Pages (`.github/workflows/deploiement.yml`), seule origine autorisée en CORS par le R2 avec diablofus.com.
