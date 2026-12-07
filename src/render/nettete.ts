@@ -28,15 +28,9 @@ export function textesNets(k: number) {
   };
 }
 
-/** Chaque scène voit le monde 1280 × 720, agrandi K fois dans le canevas. */
-export function camerasNettes(jeu: Phaser.Game, k: number) {
-  const cadrer = (s: Phaser.Scene) => s.cameras?.main?.setZoom(k).centerOn(W / 2, H / 2);
-  const brancher = () => {
-    for (const s of jeu.scene.getScenes(false)) {
-      s.sys.events.on(Phaser.Scenes.Events.START, () => cadrer(s));
-      cadrer(s);
-    }
-  };
-  // Les scènes n'existent qu'une fois le jeu prêt (textures de base chargées)
-  if (jeu.scene.getScenes(false).length) brancher(); else jeu.events.once(Phaser.Core.Events.READY, brancher);
+/** Chaque scène voit le monde 1280 × 720, agrandi K fois dans le canevas (à brancher sur chaque scène, y compris celles chargées plus tard). */
+export function cameraNette(s: Phaser.Scene, k: number) {
+  const cadrer = () => s.cameras?.main?.setZoom(k).centerOn(W / 2, H / 2);
+  s.sys.events.on(Phaser.Scenes.Events.START, cadrer);
+  cadrer();
 }
